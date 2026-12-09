@@ -6,7 +6,14 @@ namespace AcessoRemoto.Services;
 
 public static class IdFormat
 {
-    private static readonly Regex Allowed = new(@"^[A-Za-z0-9@._\-]{3,64}$", RegexOptions.Compiled);
+    private static readonly Regex Allowed = new(@"^[A-Za-z0-9@._:\-]{3,253}$", RegexOptions.Compiled);
+    private static readonly Regex Ipv4 = new(@"^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$", RegexOptions.Compiled);
+    private static readonly Regex HostName = new(@"^(?=.*[A-Za-z])[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+(:\d{1,5})?$", RegexOptions.Compiled);
+
+    /// <summary>IP (com porta opcional) ou nome de rede com ponto (ex.: servidor.empresa.local): alvo de RDP.</summary>
+    public static bool IsAddress(string? id) =>
+        !string.IsNullOrEmpty(id) && !id.Contains('@') &&
+        (Ipv4.IsMatch(id) || HostName.IsMatch(id) || id.Equals("localhost", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Remove espaços (e traços, se o resto for numérico) do texto colado.</summary>
     public static string Normalize(string? raw)

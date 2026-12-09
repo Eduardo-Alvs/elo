@@ -5,7 +5,20 @@ using AcessoRemoto.Services;
 
 namespace AcessoRemoto.Models;
 
-public enum RemoteApp { AnyDesk, RustDesk }
+/// <summary>Os nomes dos valores também são os nomes exibidos na interface.</summary>
+public enum RemoteApp { AnyDesk, RustDesk, TeamViewer, RDP }
+
+public static class RemoteApps
+{
+    /// <summary>Apps que conectam por ID numérico/alias, na ordem em que são tentados.</summary>
+    public static readonly RemoteApp[] ById = { RemoteApp.AnyDesk, RemoteApp.RustDesk, RemoteApp.TeamViewer };
+
+    public static readonly RemoteApp[] All = { RemoteApp.AnyDesk, RemoteApp.RustDesk, RemoteApp.TeamViewer, RemoteApp.RDP };
+
+    /// <summary>RDP usa endereço de rede; os outros, ID.</summary>
+    public static bool Accepts(this RemoteApp app, string target) =>
+        app == RemoteApp.RDP ? IdFormat.IsAddress(target) : !IdFormat.IsAddress(target);
+}
 
 public sealed class HistoryEntry : INotifyPropertyChanged
 {
@@ -19,7 +32,11 @@ public sealed class HistoryEntry : INotifyPropertyChanged
     public string RemoteId
     {
         get => _remoteId;
-        set { _remoteId = value; Notify(); Notify(nameof(DisplayId)); }
+        set
+        {
+            _remoteId = value;
+            Notify(); Notify(nameof(DisplayId)); Notify(nameof(IsAddress)); Notify(nameof(IsIdentifier));
+        }
     }
 
     public string Name
@@ -58,7 +75,17 @@ public sealed class HistoryEntry : INotifyPropertyChanged
     [JsonIgnore] public string When => IdFormat.Relative(LastAccess);
     [JsonIgnore] public string CountText => Count == 1 ? "1 acesso" : $"{Count} acessos";
     [JsonIgnore] public string AppName => App.ToString();
-    [JsonIgnore] public string Initial => App == RemoteApp.AnyDesk ? "A" : "R";
+    [JsonIgnore] public bool IsAddress => IdFormat.IsAddress(RemoteId);
+    [JsonIgnore] public bool IsIdentifier => !IsAddress;
+
+    [JsonIgnore]
+    public string Initial => App switch
+    {
+        RemoteApp.AnyDesk => "A",
+        RemoteApp.RustDesk => "R",
+        RemoteApp.TeamViewer => "T",
+        _ => "RDP",
+    };
 
     public void RefreshTime() => Notify(nameof(When));
 
@@ -71,4 +98,23 @@ public sealed class AppSettings
 {
     public string? AnyDeskPath { get; set; }
     public string? RustDeskPath { get; set; }
+    public string? TeamViewerPath { get; set; }
+
+    public string? GetPath(RemoteApp app) => app switch
+    {
+        RemoteApp.AnyDesk => AnyDeskPath,
+        RemoteApp.RustDesk => RustDeskPath,
+        RemoteApp.TeamViewer => TeamViewerPath,
+        _ => RemoteLauncher.RdpPath,
+    };
+
+    public void SetPath(RemoteApp app, string? path)
+    {
+        switch (app)
+        {
+            case RemoteApp.AnyDesk: AnyDeskPath = path; break;
+            case RemoteApp.RustDesk: RustDeskPath = path; break;
+            case RemoteApp.TeamViewer: TeamViewerPath = path; break;
+        }
+    }
 }

@@ -7,6 +7,9 @@ namespace AcessoRemoto.Services;
 
 public static class RemoteLauncher
 {
+    /// <summary>Cliente de Área de Trabalho Remota que acompanha o Windows.</summary>
+    public static string RdpPath => Path.Combine(Environment.SystemDirectory, "mstsc.exe");
+
     /// <summary>Procura o executável nas pastas de instalação, em processos abertos e em Downloads (versão portátil).</summary>
     public static string? Detect(RemoteApp app)
     {
@@ -15,25 +18,39 @@ public static class RemoteLauncher
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
-        string[] candidates = app == RemoteApp.AnyDesk
-            ? new[]
+        if (app == RemoteApp.RDP) return File.Exists(RdpPath) ? RdpPath : null;
+
+        string[] candidates = app switch
+        {
+            RemoteApp.AnyDesk => new[]
             {
                 Path.Combine(pf86, "AnyDesk", "AnyDesk.exe"),
                 Path.Combine(pf, "AnyDesk", "AnyDesk.exe"),
                 Path.Combine(local, "AnyDesk", "AnyDesk.exe"),
-            }
-            : new[]
+            },
+            RemoteApp.RustDesk => new[]
             {
                 Path.Combine(pf, "RustDesk", "rustdesk.exe"),
                 Path.Combine(pf86, "RustDesk", "rustdesk.exe"),
                 Path.Combine(local, "RustDesk", "rustdesk.exe"),
                 Path.Combine(local, "Programs", "RustDesk", "rustdesk.exe"),
-            };
+            },
+            _ => new[]
+            {
+                Path.Combine(pf, "TeamViewer", "TeamViewer.exe"),
+                Path.Combine(pf86, "TeamViewer", "TeamViewer.exe"),
+            },
+        };
 
         foreach (var c in candidates)
             if (File.Exists(c)) return c;
 
-        var processName = app == RemoteApp.AnyDesk ? "AnyDesk" : "rustdesk";
+        var processName = app switch
+        {
+            RemoteApp.AnyDesk => "AnyDesk",
+            RemoteApp.RustDesk => "rustdesk",
+            _ => "TeamViewer",
+        };
         foreach (var p in Process.GetProcessesByName(processName))
         {
             try
@@ -45,6 +62,8 @@ public static class RemoteLauncher
             finally { p.Dispose(); }
         }
 
+        // Versão portátil baixada (o download do TeamViewer é um instalador, por isso fica de fora).
+        if (app == RemoteApp.TeamViewer) return null;
         try
         {
             if (Directory.Exists(downloads))
@@ -62,8 +81,10 @@ public static class RemoteLauncher
 
     /// <summary>
     /// Abre a sessão remota no cliente oficial.
-    /// AnyDesk:  AnyDesk.exe &lt;id&gt; [--with-password]  (senha via stdin)
-    /// RustDesk: rustdesk.exe --connect &lt;id&gt; [--password &lt;senha&gt;]
+    /// AnyDesk:    AnyDesk.exe &lt;id&gt; [--with-password]  (senha via stdin)
+    /// RustDesk:   rustdesk.exe --connect &lt;id&gt; [--password &lt;senha&gt;]
+    /// TeamViewer: TeamViewer.exe -i &lt;id&gt; [--Password &lt;senha&gt;]
+    /// RDP:        mstsc.exe /v:&lt;endereço&gt;  (usuário e senha são pedidos pelo Windows)
     /// </summary>
     public static void Launch(RemoteApp app, string exe, string id, string? password)
     {
@@ -83,7 +104,7 @@ public static class RemoteLauncher
                 psi.RedirectStandardInput = true;
             }
         }
-        else
+        else if (app == RemoteApp.RustDesk)
         {
             psi.ArgumentList.Add("--connect");
             psi.ArgumentList.Add(id);
@@ -92,6 +113,20 @@ public static class RemoteLauncher
                 psi.ArgumentList.Add("--password");
                 psi.ArgumentList.Add(password!);
             }
+        }
+        else if (app == RemoteApp.TeamViewer)
+        {
+            psi.ArgumentList.Add("-i");
+            psi.ArgumentList.Add(id);
+            if (hasPassword)
+            {
+                psi.ArgumentList.Add("--Password");
+                psi.ArgumentList.Add(password!);
+            }
+        }
+        else
+        {
+            psi.ArgumentList.Add("/v:" + id);
         }
 
         Process? process;
