@@ -1,11 +1,16 @@
 <Project Sdk="WixToolset.Sdk/5.0.2">
   <PropertyGroup>
-    <OutputName>AcessoRemoto-Setup</OutputName>
-    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- Arquitetura: x64 (padrão), x86 ou arm64. Ex.: dotnet build -p:Arch=x86 -->
+    <Arch Condition="'$(Arch)' == ''">x64</Arch>
+    <InstallerPlatform>$(Arch)</InstallerPlatform>
+    <OutputName>Elo-Setup-$(Arch)</OutputName>
+    <OutputPath>bin\$(Arch)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Arch)\</IntermediateOutputPath>
     <Cultures>pt-BR</Cultures>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
-    <DefineConstants>ProductVersion=$(ProductVersion)</DefineConstants>
-    <!-- ICE38/ICE64/ICE91: avisos normais em instalação por usuário (LocalAppData) -->
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.2.0</ProductVersion>
+    <ExeSource Condition="'$(ExeSource)' == ''">..\dist\$(Arch)\Elo.exe</ExeSource>
+    <DefineConstants>ProductVersion=$(ProductVersion);ExeSource=$(ExeSource)</DefineConstants>
+    <!-- ICE91: aviso normal em instalação por usuário (LocalAppData) -->
     <SuppressIces>ICE91</SuppressIces>
   </PropertyGroup>
   <ItemGroup>

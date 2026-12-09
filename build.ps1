@@ -1,16 +1,33 @@
-# Gera dist\AcessoRemoto.exe e dist\AcessoRemoto-Setup.msi
-# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.0.1]
-param([string]$Version = "1.1.0")
+# Gera, para cada arquitetura do Windows, o instalador e a versão portátil em dist\:
+#   Elo-Setup-x64.msi    Elo-Portable-x64.exe
+#   Elo-Setup-x86.msi    Elo-Portable-x86.exe
+#   Elo-Setup-arm64.msi  Elo-Portable-arm64.exe
+# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.1.0] [-Arch x64,x86,arm64]
+param(
+    [string]$Version = "1.2.0",
+    [string[]]$Arch = @("x64", "x86", "arm64")
+)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+$dist = Join-Path $root "dist"
+New-Item -ItemType Directory -Force $dist | Out-Null
 
-dotnet publish "$root\src\AcessoRemoto\AcessoRemoto.csproj" -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$Version -o "$root\dist"
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
+foreach ($a in $Arch) {
+    Write-Host "`n=== Windows $a ===" -ForegroundColor Cyan
+    $out = Join-Path $dist $a
 
-dotnet build "$root\installer\AcessoRemoto.Installer.wixproj" -c Release -p:ProductVersion=$Version
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    dotnet publish "$root\src\AcessoRemoto\AcessoRemoto.csproj" -c Release -r "win-$a" --self-contained true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$Version -o $out
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-Copy-Item "$root\installer\bin\Release\AcessoRemoto-Setup.msi" "$root\dist\AcessoRemoto-Setup.msi" -Force
-Write-Host "`nPronto: $root\dist\AcessoRemoto-Setup.msi" -ForegroundColor Green
+    dotnet build "$root\installer\AcessoRemoto.Installer.wixproj" -c Release `
+        -p:Arch=$a -p:ProductVersion=$Version -p:ExeSource="$out\Elo.exe"
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+    Copy-Item "$root\installer\bin\$a\Elo-Setup-$a.msi" "$dist\Elo-Setup-$a.msi" -Force
+    Copy-Item "$out\Elo.exe" "$dist\Elo-Portable-$a.exe" -Force
+}
+
+Write-Host "`nPronto:" -ForegroundColor Green
+Get-ChildItem $dist -File | ForEach-Object { "  {0,-34} {1,6:N1} MB" -f $_.Name, ($_.Length / 1MB) }

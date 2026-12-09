@@ -6,12 +6,12 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>AcessoRemoto</AssemblyName>
+    <AssemblyName>Elo</AssemblyName>
     <RootNamespace>AcessoRemoto</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Product>Acesso Remoto</Product>
-    <AssemblyTitle>Acesso Remoto - AnyDesk, RustDesk, TeamViewer e RDP</AssemblyTitle>
-    <Version>1.1.0</Version>
+    <Product>Elo</Product>
+    <AssemblyTitle>Elo - acesso remoto por AnyDesk, RustDesk, TeamViewer e RDP</AssemblyTitle>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
