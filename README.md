@@ -13,6 +13,7 @@ Cole o ID (ou o IP) que o cliente mandou, clique em um app e, se não for ele, t
 O Elo aprende qual aplicativo cada cliente usa, organiza as máquinas em abas e guarda o histórico de conexões.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 ![.NET](https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![Versão](https://img.shields.io/github/v/release/Eduardo-Alvs/elo?style=for-the-badge&label=vers%C3%A3o&color=7C8CFF)
 
@@ -35,8 +36,8 @@ Escolha o seu sistema e a arquitetura do computador. Os links sempre baixam a **
 
 | Arquitetura | Windows | Linux | macOS |
 |---|---|---|---|
-| **x86-64** (64 bits) | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x64.exe) | em breve | em breve |
-| **ARM64** | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-arm64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-arm64.exe) | em breve | em breve |
+| **x86-64** (64 bits) | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x64.exe) | [AppImage](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-x64.AppImage) · [.deb](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-x64.deb) · [.tar.gz](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-x64.tar.gz) | em breve |
+| **ARM64** | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-arm64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-arm64.exe) | [AppImage](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-arm64.AppImage) · [.deb](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-arm64.deb) · [.tar.gz](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Linux-arm64.tar.gz) | em breve |
 | **x86-32** (32 bits) | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x86.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x86.exe) | | |
 
 > [!TIP]
@@ -45,6 +46,9 @@ Escolha o seu sistema e a arquitetura do computador. Os links sempre baixam a **
 >
 > **Instalador** abre um assistente, cria os atalhos e não pede administrador.
 > **EXE portátil** roda direto, sem instalar (bom para pendrive).
+>
+> **Linux:** `.deb` para Ubuntu, Debian e Mint; **AppImage** roda em qualquer distribuição (dê permissão de execução e abra);
+> `.tar.gz` para instalar manualmente.
 
 > [!NOTE]
 > O instalador não tem assinatura digital. Se o Windows mostrar *"O Windows protegeu o computador"*,
@@ -69,6 +73,26 @@ Elo-Setup-x64.exe --silent [--no-desktop] [--apps anydesk,rustdesk,teamviewer]
 ```
 
 </details>
+
+### 🐧 Linux
+
+```bash
+# Ubuntu, Debian, Mint
+sudo apt install ./Elo-Linux-x64.deb
+
+# Qualquer distribuição
+chmod +x Elo-Linux-x64.AppImage && ./Elo-Linux-x64.AppImage
+```
+
+<div align="center">
+<img src="docs/screenshot-linux.png" alt="Elo rodando no Linux" width="760">
+</div>
+
+- O visual e as funções são os mesmos do Windows: abas, lista ou blocos, importar/exportar lista e histórico.
+- **AnyDesk** e **RustDesk** (inclusive pelo Flatpak) abrem a sessão direto no ID.
+- **TeamViewer:** a versão Linux não tem um comando oficial para conectar por ID. O Elo abre o TeamViewer e já deixa o ID copiado para colar.
+- **RDP:** usa o **Remmina** (`sudo apt install remmina`) ou o FreeRDP, se estiver instalado.
+- Os dados ficam em `~/.config/elo/`. A lista exportada no Windows pode ser importada no Linux, e vice-versa.
 
 ## 💡 O problema
 
@@ -135,7 +159,7 @@ mstsc.exe      /v:<IP ou nome>                 # usuário e senha na janela do W
 
 Os logos do AnyDesk, RustDesk e TeamViewer são lidos do ícone dos executáveis instalados (nenhum logo de terceiros vem no Elo). Se um deles não estiver instalado, aparece a inicial na cor do app.
 
-Os dados ficam só no computador, em `%APPDATA%\AcessoRemoto\`:
+Os dados ficam só no computador, em `%APPDATA%\AcessoRemoto\` (Windows) ou `~/.config/elo/` (Linux):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -157,10 +181,13 @@ Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 # Gera em dist\ o instalador e o executável portátil para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.3.1
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.4.0
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
+
+# Linux: compila no Windows e empacota no WSL (AppImage, .deb e .tar.gz para x64 e ARM64)
+powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.4.0
 ```
 
 ```text
@@ -170,8 +197,11 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 │   ├── App.xaml             Tema escuro e estilos
 │   ├── MainWindow.xaml      Interface principal
 │   └── SetupWindow.xaml     Assistente de instalação
+├── src/Elo.Linux/           App Linux (Avalonia), reaproveita modelos, CSV e armazenamento do app Windows
+├── packaging/linux/         Atalho .desktop, ícone e script dos pacotes Linux
 ├── docs/                    Logo, capturas de tela e modelo de planilha
-└── build.ps1                Build dos executáveis e instaladores
+├── build.ps1                Build Windows (instalador e portátil)
+└── build-linux.ps1          Build Linux (AppImage, .deb, .tar.gz)
 ```
 
 ---
