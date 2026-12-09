@@ -2,20 +2,19 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/logo-light.png">
-  <img src="docs/logo-dark.png" alt="Logo" width="120">
+  <img src="docs/logo-dark.png" alt="Logo do Elo" width="120">
 </picture>
 
-# Acesso Remoto
+# Elo
 
-**Um só lugar para conectar nos seus clientes: AnyDesk, RustDesk, TeamViewer ou Área de Trabalho Remota (RDP).**
+**O elo entre você e o cliente, seja qual for o app de acesso remoto.**
 
 Cole o ID (ou o IP) que o cliente mandou, clique em um app e, se não for ele, tente o próximo com um clique.
-O sistema aprende qual aplicativo cada cliente usa e guarda o histórico dos últimos acessos.
+O Elo aprende qual aplicativo cada cliente usa, organiza as máquinas em abas e guarda o histórico de conexões.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
-![WPF](https://img.shields.io/badge/UI-WPF-2F7BFF?style=for-the-badge)
-![Instalador](https://img.shields.io/badge/instalador-MSI-EF4A41?style=for-the-badge)
+![Versão](https://img.shields.io/github/v/release/Eduardo-Alvs/elo?style=for-the-badge&label=vers%C3%A3o&color=7C8CFF)
 
 ![AnyDesk](https://img.shields.io/badge/AnyDesk-EF4A41?style=flat-square)
 ![RustDesk](https://img.shields.io/badge/RustDesk-2F7BFF?style=flat-square)
@@ -24,51 +23,88 @@ O sistema aprende qual aplicativo cada cliente usa e guarda o histórico dos úl
 
 <br>
 
-<img src="docs/screenshot.png" alt="Tela principal do Acesso Remoto" width="880">
+<img src="docs/screenshot.png" alt="Tela principal do Elo" width="880">
 
 </div>
 
 ---
+
+## ⬇️ Instalar
+
+Escolha o seu sistema e a arquitetura do computador. Os links sempre baixam a **versão mais recente**.
+
+| Arquitetura | Windows | Linux | macOS |
+|---|---|---|---|
+| **x86-64** (64 bits) | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x64.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x64.exe) | em breve | em breve |
+| **ARM64** | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-arm64.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-arm64.exe) | em breve | em breve |
+| **x86-32** (32 bits) | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x86.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x86.exe) | | |
+
+> [!TIP]
+> **Não sabe qual escolher?** Quase todo computador com Windows é **x86-64 (64 bits)**.
+> Para conferir: *Configurações → Sistema → Sobre → Tipo de sistema*.
+>
+> **MSI** instala com atalhos no Menu Iniciar e na Área de Trabalho, sem pedir administrador.
+> **EXE portátil** roda direto, sem instalar (bom para pendrive).
+
+> [!NOTE]
+> O instalador não tem assinatura digital. Se o Windows mostrar *"O Windows protegeu o computador"*,
+> clique em **Mais informações → Executar assim mesmo**.
+
+**Requisitos:** Windows 10 ou 11 e ao menos um dos apps (AnyDesk, RustDesk ou TeamViewer) instalado.
+O RDP já vem no Windows. O Elo não substitui esses aplicativos: ele abre a sessão neles.
 
 ## 💡 O problema
 
 O suporte remoto do dia a dia usa **AnyDesk**, **RustDesk** e **TeamViewer**, e o cliente quase nunca diz qual deles está mandando.
 O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de novo.
 
-## ✨ O que o Acesso Remoto faz
+## ✨ O que o Elo faz
 
 | | |
 |---|---|
 | 🔌 **Conexão em um clique** | Abre a sessão direto no AnyDesk, RustDesk, TeamViewer ou RDP. |
-| 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado, num clique. |
-| 🖧 **Detecta IP para RDP** | Colou um IP ou nome de rede (ex.: `192.168.0.10`, `servidor.empresa.local`)? O RDP é recomendado automaticamente. |
-| 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o cliente fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
-| 🕘 **Histórico de acessos** | Nome, ID, aplicativo, data do último acesso e número de conexões, com busca por nome ou ID. |
+| 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado. |
+| 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o acesso fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
+| 🗂️ **Abas por cliente** | Crie abas como *Padaria Central* e guarde nelas as máquinas daquele cliente. Conectou com a aba aberta? A máquina entra nela. |
+| 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo ou aba, e veja de que aba vem cada resultado. |
+| ✏️ **Edição rápida** | O botão ✎ abre um balão para renomear o acesso e trocar a aba, sem sair da lista. |
+| 📥 **Importar lista** | Traga dezenas de acessos de uma planilha `.csv` de uma vez (veja abaixo). |
+| 🖧 **Detecta IP para RDP** | Colou `192.168.0.10` ou `servidor.empresa.local`? O RDP é recomendado automaticamente. |
 | 📋 **Detecta ID copiado** | Se houver um ID na área de transferência, ele é sugerido assim que o app abre. |
-| 🔑 **Senha opcional** | Para clientes com acesso não supervisionado (AnyDesk, RustDesk, TeamViewer). A senha **nunca é gravada**. |
+| 🔑 **Senha opcional** | Para clientes com acesso não supervisionado. A senha **nunca é gravada**. |
 | ⌨️ **Atalhos** | `Enter` recomendado · `F2` AnyDesk · `F3` RustDesk · `F4` TeamViewer · `F5` RDP · `Esc` fecha o aviso. |
-| 🔎 **Localiza os apps sozinho** | Encontra os apps instalados, abertos ou na pasta Downloads (versão portátil). O RDP já vem no Windows. |
 
 <div align="center">
-<img src="docs/screenshot-vazio.png" alt="Primeiro uso" width="720">
+<img src="docs/screenshot-abas.png" alt="Aba de cliente com as máquinas da Padaria Central" width="760">
 </div>
 
-## 📦 Instalação
+## 📥 Importar lista de acessos
 
-1. Baixe o **`AcessoRemoto-Setup.msi`** na página de [Releases](../../releases).
-2. Dê dois cliques e siga o assistente. **Não precisa de administrador**: a instalação é só para o seu usuário.
-3. Pronto: o atalho fica na Área de Trabalho e no Menu Iniciar.
+No botão **☰** ao lado da busca:
 
-> [!NOTE]
-> O instalador não tem assinatura digital. Se o Windows mostrar *"O Windows protegeu o computador"*,
-> clique em **Mais informações → Executar assim mesmo**.
+- **Baixar modelo de planilha**: gera um `.csv` de exemplo. Também está em [`docs/modelo-importacao.csv`](docs/modelo-importacao.csv).
+- **Importar lista**: lê a planilha preenchida.
+- **Exportar lista**: salva todos os acessos no mesmo formato, para backup ou para passar a um colega.
 
-**Requisitos:** Windows 10 ou 11 (64 bits) e ao menos um dos apps (AnyDesk, RustDesk ou TeamViewer) instalado. O RDP já vem no Windows.
-O Acesso Remoto não substitui esses aplicativos: ele abre a sessão neles.
+O formato é uma tabela simples, que abre no Excel ou no Google Planilhas:
+
+| aba | nome | id | aplicativo |
+|---|---|---|---|
+| Padaria Central | Caixa 1 | 123456789 | AnyDesk |
+| Padaria Central | Escritório | 987654321 | RustDesk |
+| Clínica Bem Estar | Recepção | 1405228931 | TeamViewer |
+| Clínica Bem Estar | Servidor | 192.168.0.50 | RDP |
+| | Cliente sem aba | 555666777 | |
+
+- **Só o `id` é obrigatório.** Sem `aba`, o acesso fica só no Histórico. Sem `aplicativo`, o Elo escolhe (RDP para IPs).
+- **Aplicativos aceitos:** `AnyDesk`, `RustDesk`, `TeamViewer`, `RDP` (maiúsculas e minúsculas tanto faz).
+- **Abas** que ainda não existem são criadas. **IDs** que já estão no Elo são atualizados, não duplicados.
+- Aceita separador `;` ou `,` e arquivos salvos pelo Excel em UTF-8 ou no formato antigo.
+- Linhas com problema são listadas com o número da linha; as demais são importadas normalmente.
 
 ## 🛠️ Como funciona por dentro
 
-O app chama os clientes oficiais pela linha de comando:
+O Elo chama os clientes oficiais pela linha de comando:
 
 ```text
 AnyDesk.exe    <ID> [--with-password]          # senha enviada por stdin
@@ -81,28 +117,37 @@ Os dados ficam só no computador, em `%APPDATA%\AcessoRemoto\`:
 
 | Arquivo | Conteúdo |
 |---|---|
-| `historico.json` | Clientes, IDs, aplicativo usado, confirmação e data do último acesso |
-| `config.json` | Caminho dos executáveis do AnyDesk, RustDesk e TeamViewer |
+| `historico.json` | Acessos: nome, ID, aba, aplicativo, confirmação e data do último acesso |
+| `config.json` | Abas criadas e caminho dos executáveis do AnyDesk, RustDesk e TeamViewer |
+
+Opções de linha de comando:
+
+| Opção | Para quê |
+|---|---|
+| `--data <pasta>` | Usa outra pasta de dados (ex.: levar o histórico num pendrive junto do EXE portátil) |
+| `--no-activate` | Abre sem tomar o foco do teclado (ex.: iniciar junto com o Windows) |
 
 ## 🧑‍💻 Compilando a partir do código
 
 Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-# Gera dist\AcessoRemoto.exe (arquivo único, não precisa de .NET instalado)
-# e dist\AcessoRemoto-Setup.msi
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.1.0
+# Gera em dist\ o instalador (.msi) e o executável portátil (.exe) para x64, x86 e ARM64
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.2.0
+
+# Só uma arquitetura
+powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 ```
 
 ```text
 ├── src/AcessoRemoto/        App WPF (.NET 8)
-│   ├── Models/              Histórico e configurações
-│   ├── Services/            Abertura dos apps remotos, armazenamento e formatação de ID/IP
+│   ├── Models/              Acessos, abas e configurações
+│   ├── Services/            Abertura dos apps remotos, armazenamento, CSV e formatação de ID/IP
 │   ├── App.xaml             Tema escuro e estilos
 │   └── MainWindow.xaml      Interface principal
-├── installer/               Instalador MSI (WiX Toolset 5)
-├── docs/                    Logo e capturas de tela
-└── build.ps1                Build do executável e do instalador
+├── installer/               Instalador MSI (WiX Toolset 5) por arquitetura
+├── docs/                    Logo, capturas de tela e modelo de planilha
+└── build.ps1                Build dos executáveis e instaladores
 ```
 
 ---
