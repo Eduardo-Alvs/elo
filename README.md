@@ -150,6 +150,7 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado. |
 | 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o acesso fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
 | 🏢 **Todas as abas** | A aba inicial lista todos os seus clientes, com quantas máquinas cada um tem, o último acesso e os apps usados. Um clique abre o cliente. |
+| ↩️ **Voltar e avançar** | As setas **‹** e **›** ao lado do título voltam para a aba anterior e avançam de novo, como no navegador. Também funcionam `Alt+←`, `Alt+→` e os botões laterais do mouse. |
 | 🗂️ **Abas por cliente** | Clique no título (**Todas as abas ▾**) para trocar entre *Todas as abas*, *Histórico de conexões* e os clientes, e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
 | 🎨 **Logos oficiais** | Cada acesso mostra o logo do AnyDesk, RustDesk ou TeamViewer, lido do próprio programa instalado, e o RDP aparece com o logo do Windows. |
 | 🧱 **Lista ou blocos** | Veja os acessos em lista detalhada, blocos grandes (cartões com a cor do app) ou blocos pequenos. |
@@ -227,13 +228,13 @@ Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 # Gera em dist\ o instalador, o executável portátil e o Importador para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.5.0
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.5.2
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 
 # Linux: compila no Windows e empacota no WSL (AppImage, .deb e .tar.gz para x64 e ARM64)
-powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.5.0
+powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.5.2
 ```
 
 ```text
