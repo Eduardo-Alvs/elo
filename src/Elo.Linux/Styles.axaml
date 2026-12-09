@@ -74,6 +74,19 @@
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="Padding" Value="16,8"/>
     </Style>
+    <!-- O Fluent também tem uma classe "accent": não deixa ela pintar o fundo do texto. -->
+    <Style Selector="Button.f.accent /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f.accent:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
     <Style Selector="Button.accent:pointerover">
         <Setter Property="Opacity" Value="0.9"/>
     </Style>

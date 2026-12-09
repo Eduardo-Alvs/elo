@@ -740,6 +740,8 @@ public partial class MainWindow : Window
 
     private void ListMenu_Click(object? sender, RoutedEventArgs e) => ShowMenu(ListMenuButton, "Lista de acessos", new[]
     {
+        new MenuEntry("Importar do AnyDesk e RustDesk", ImportFromApps, IconKey: "IconMonitor",
+                      Color: new SolidColorBrush(Color.Parse("#C9A0FF")), Hint: "Traz as máquinas já acessadas neste PC"),
         new MenuEntry("Importar lista", ImportList, IconKey: "IconPlaylistAdd", Hint: "Adiciona acessos de uma planilha .csv"),
         new MenuEntry("Baixar modelo de planilha", DownloadTemplate, IconKey: "IconDownload", Color: Res("SuccessBrush"),
                       Hint: "aba ; nome ; id ; aplicativo"),
@@ -816,6 +818,31 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowToast($"Não foi possível salvar: {ex.Message}", error: true);
+        }
+    }
+
+    private async void ImportFromApps()
+    {
+        var window = new ImporterWindow(new HostImportTarget(this), standalone: false);
+        await window.ShowDialog(this);
+    }
+
+    /// <summary>Importador aberto pelo menu: grava direto no histórico desta janela.</summary>
+    private sealed class HostImportTarget(MainWindow w) : IImportTarget
+    {
+        public IReadOnlyCollection<string> ExistingIds => w._history.Select(h => h.RemoteId).ToList();
+        public IReadOnlyList<string> Groups => w._settings.Groups;
+
+        public ImportSession.Summary Apply(IReadOnlyList<(LocalScan.Found Found, string Name, string? Group)> items)
+        {
+            var summary = ImportSession.Apply(w._history, w._settings.Groups, items);
+            w.SaveHistory();
+            w.TrySaveSettings();
+            w.RebuildTabs();
+            w.RefreshHistoryView();
+            if (summary.Added > 0)
+                w.ShowToast($"{summary.Added} {(summary.Added == 1 ? "máquina importada" : "máquinas importadas")}.", icon: "IconCheck");
+            return summary;
         }
     }
 
