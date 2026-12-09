@@ -1,6 +1,6 @@
 # Gera dist\AcessoRemoto.exe e dist\AcessoRemoto-Setup.msi
 # Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.0.1]
-param([string]$Version = "1.0.0")
+param([string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
