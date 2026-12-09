@@ -35,23 +35,40 @@ Escolha o seu sistema e a arquitetura do computador. Os links sempre baixam a **
 
 | Arquitetura | Windows | Linux | macOS |
 |---|---|---|---|
-| **x86-64** (64 bits) | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x64.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x64.exe) | em breve | em breve |
-| **ARM64** | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-arm64.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-arm64.exe) | em breve | em breve |
-| **x86-32** (32 bits) | [MSI](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x86.msi) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x86.exe) | | |
+| **x86-64** (64 bits) | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x64.exe) | em breve | em breve |
+| **ARM64** | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-arm64.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-arm64.exe) | em breve | em breve |
+| **x86-32** (32 bits) | [Instalador](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Setup-x86.exe) · [EXE portátil](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Portable-x86.exe) | | |
 
 > [!TIP]
 > **Não sabe qual escolher?** Quase todo computador com Windows é **x86-64 (64 bits)**.
 > Para conferir: *Configurações → Sistema → Sobre → Tipo de sistema*.
 >
-> **MSI** instala com atalhos no Menu Iniciar e na Área de Trabalho, sem pedir administrador.
+> **Instalador** abre um assistente, cria os atalhos e não pede administrador.
 > **EXE portátil** roda direto, sem instalar (bom para pendrive).
 
 > [!NOTE]
 > O instalador não tem assinatura digital. Se o Windows mostrar *"O Windows protegeu o computador"*,
 > clique em **Mais informações → Executar assim mesmo**.
 
-**Requisitos:** Windows 10 ou 11 e ao menos um dos apps (AnyDesk, RustDesk ou TeamViewer) instalado.
-O RDP já vem no Windows. O Elo não substitui esses aplicativos: ele abre a sessão neles.
+**Requisitos:** Windows 10 ou 11. O Elo não substitui o AnyDesk, o RustDesk ou o TeamViewer: ele abre a sessão neles.
+Se faltar algum, o instalador oferece instalar na hora. O RDP já vem no Windows.
+
+<div align="center">
+<img src="docs/instalador.png" alt="Assistente de instalação do Elo oferecendo AnyDesk, RustDesk e TeamViewer" width="620">
+</div>
+
+O assistente pergunta quais aplicativos de acesso remoto instalar e baixa cada um pelo **winget**, o gerenciador oficial do Windows,
+direto do fabricante. Os que já estão no computador aparecem como *Instalado*. Para desinstalar o Elo:
+*Configurações → Aplicativos → Elo*. O histórico continua guardado.
+
+<details>
+<summary>Instalação silenciosa (para TI)</summary>
+
+```powershell
+Elo-Setup-x64.exe --silent [--no-desktop] [--apps anydesk,rustdesk,teamviewer]
+```
+
+</details>
 
 ## 💡 O problema
 
@@ -65,9 +82,11 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | 🔌 **Conexão em um clique** | Abre a sessão direto no AnyDesk, RustDesk, TeamViewer ou RDP. |
 | 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado. |
 | 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o acesso fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
-| 🗂️ **Abas por cliente** | Crie abas como *Padaria Central* e guarde nelas as máquinas daquele cliente. Conectou com a aba aberta? A máquina entra nela. |
+| 🗂️ **Abas por cliente** | Clique no título (**Histórico de conexões ▾**) para trocar de aba e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
+| 🧱 **Lista ou blocos** | Veja os acessos em lista detalhada, blocos grandes (cartões com a cor do app) ou blocos pequenos. |
+| ↕️ **Ordenar** | Por mais recentes, nome, aplicativo ou mais acessados. A escolha fica salva. |
 | 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo ou aba, e veja de que aba vem cada resultado. |
-| ✏️ **Edição rápida** | O botão ✎ abre um balão para renomear o acesso e trocar a aba, sem sair da lista. |
+| ✏️ **Edição rápida** | O botão ✎ (ou o ⋮ nos blocos) abre um balão para renomear o acesso e trocar a aba, sem sair da lista. |
 | 📥 **Importar lista** | Traga dezenas de acessos de uma planilha `.csv` de uma vez (veja abaixo). |
 | 🖧 **Detecta IP para RDP** | Colou `192.168.0.10` ou `servidor.empresa.local`? O RDP é recomendado automaticamente. |
 | 📋 **Detecta ID copiado** | Se houver um ID na área de transferência, ele é sugerido assim que o app abre. |
@@ -75,12 +94,12 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | ⌨️ **Atalhos** | `Enter` recomendado · `F2` AnyDesk · `F3` RustDesk · `F4` TeamViewer · `F5` RDP · `Esc` fecha o aviso. |
 
 <div align="center">
-<img src="docs/screenshot-abas.png" alt="Aba de cliente com as máquinas da Padaria Central" width="760">
+<img src="docs/screenshot-blocos.png" alt="Acessos em blocos grandes e em blocos pequenos" width="880">
 </div>
 
 ## 📥 Importar lista de acessos
 
-No botão **☰** ao lado da busca:
+No botão **⇅** ao lado da busca:
 
 - **Baixar modelo de planilha**: gera um `.csv` de exemplo. Também está em [`docs/modelo-importacao.csv`](docs/modelo-importacao.csv).
 - **Importar lista**: lê a planilha preenchida.
@@ -126,14 +145,16 @@ Opções de linha de comando:
 |---|---|
 | `--data <pasta>` | Usa outra pasta de dados (ex.: levar o histórico num pendrive junto do EXE portátil) |
 | `--no-activate` | Abre sem tomar o foco do teclado (ex.: iniciar junto com o Windows) |
+| `--install` | Abre o assistente de instalação (o mesmo do `Elo-Setup-*.exe`) |
+| `--uninstall` | Remove o Elo, os atalhos e o registro. O histórico é mantido |
 
 ## 🧑‍💻 Compilando a partir do código
 
 Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-# Gera em dist\ o instalador (.msi) e o executável portátil (.exe) para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.2.0
+# Gera em dist\ o instalador e o executável portátil para x64, x86 e ARM64
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.3.0
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
@@ -142,10 +163,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 ```text
 ├── src/AcessoRemoto/        App WPF (.NET 8)
 │   ├── Models/              Acessos, abas e configurações
-│   ├── Services/            Abertura dos apps remotos, armazenamento, CSV e formatação de ID/IP
+│   ├── Services/            Apps remotos, instalação, armazenamento, CSV e formatação de ID/IP
 │   ├── App.xaml             Tema escuro e estilos
-│   └── MainWindow.xaml      Interface principal
-├── installer/               Instalador MSI (WiX Toolset 5) por arquitetura
+│   ├── MainWindow.xaml      Interface principal
+│   └── SetupWindow.xaml     Assistente de instalação
 ├── docs/                    Logo, capturas de tela e modelo de planilha
 └── build.ps1                Build dos executáveis e instaladores
 ```

@@ -1,10 +1,11 @@
 # Gera, para cada arquitetura do Windows, o instalador e a versão portátil em dist\:
-#   Elo-Setup-x64.msi    Elo-Portable-x64.exe
-#   Elo-Setup-x86.msi    Elo-Portable-x86.exe
-#   Elo-Setup-arm64.msi  Elo-Portable-arm64.exe
-# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.1.0] [-Arch x64,x86,arm64]
+#   Elo-Setup-x64.exe    Elo-Portable-x64.exe
+#   Elo-Setup-x86.exe    Elo-Portable-x86.exe
+#   Elo-Setup-arm64.exe  Elo-Portable-arm64.exe
+# O instalador é o próprio Elo.exe: com o nome "Elo-Setup-*" ele abre o assistente de instalação.
+# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.3.0] [-Arch x64,x86,arm64]
 param(
-    [string]$Version = "1.2.0",
+    [string]$Version = "1.3.0",
     [string[]]$Arch = @("x64", "x86", "arm64")
 )
 $ErrorActionPreference = "Stop"
@@ -21,11 +22,7 @@ foreach ($a in $Arch) {
         -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$Version -o $out
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-    dotnet build "$root\installer\AcessoRemoto.Installer.wixproj" -c Release `
-        -p:Arch=$a -p:ProductVersion=$Version -p:ExeSource="$out\Elo.exe"
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
-
-    Copy-Item "$root\installer\bin\$a\Elo-Setup-$a.msi" "$dist\Elo-Setup-$a.msi" -Force
+    Copy-Item "$out\Elo.exe" "$dist\Elo-Setup-$a.exe" -Force
     Copy-Item "$out\Elo.exe" "$dist\Elo-Portable-$a.exe" -Force
 }
 
