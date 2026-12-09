@@ -31,11 +31,21 @@ public partial class MainWindow : Window
     private string? _dismissedClip;
     private string? _autoName;
 
+    // Abas: null = "Últimos acessos" (todos)
+    private string? _activeGroup;
+    private HistoryEntry? _editing;
+    private string? _editGroup;
+    private bool _tabRename;
+
     private sealed record Attempt(string Id, string Name, string? Password, RemoteApp App);
 
     public MainWindow()
     {
         InitializeComponent();
+
+        // --no-activate: abre sem tomar o foco do teclado (útil ao iniciar junto com o Windows).
+        if (Environment.GetCommandLineArgs().Contains("--no-activate", StringComparer.OrdinalIgnoreCase))
+            ShowActivated = false;
 
         _settings = Storage.LoadSettings();
         _history = new ObservableCollection<HistoryEntry>(
@@ -44,6 +54,10 @@ public partial class MainWindow : Window
         _view.Filter = FilterHistory;
         HistoryList.ItemsSource = _view;
         _history.CollectionChanged += (_, _) => UpdateHistoryHeader();
+
+        // Garante que toda aba usada no histórico exista na lista de abas.
+        foreach (var g in _history.Select(h => h.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            if (!_settings.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) _settings.Groups.Add(g);
 
         DetectApps();
         UpdateHistoryHeader();
@@ -114,6 +128,8 @@ public partial class MainWindow : Window
         if (entry == null)
         {
             entry = new HistoryEntry { RemoteId = attempt.Id, App = attempt.App };
+            // Conectou com uma aba aberta: a máquina nova entra nela.
+            if (_activeGroup != null && SearchBox.Text.Trim().Length == 0) entry.Group = _activeGroup;
             _history.Insert(0, entry);
         }
         else
@@ -392,40 +408,416 @@ public partial class MainWindow : Window
 
     private bool FilterHistory(object o)
     {
-        var q = SearchBox?.Text.Trim() ?? "";
-        if (q.Length == 0) return true;
         var h = (HistoryEntry)o;
-        var qId = IdFormat.Normalize(q);
-        return h.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-               || h.RemoteId.Contains(qId, StringComparison.OrdinalIgnoreCase)
-               || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
-               || h.RemoteId.Contains(q, StringComparison.OrdinalIgnoreCase);
+        var q = SearchBox?.Text.Trim() ?? "";
+
+        // Com busca: procura em todas as abas.
+        if (q.Length > 0)
+        {
+            var qId = IdFormat.Normalize(q);
+            return h.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || h.RemoteId.Contains(qId, StringComparison.OrdinalIgnoreCase)
+                   || h.RemoteId.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || (h.Group?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+        }
+
+        return _activeGroup == null || string.Equals(h.Group, _activeGroup, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshHistoryView();
+
+    private void UpdateHistoryHeader()
+    {
+        bool searching = SearchBox.Text.Trim().Length > 0;
+        var visible = _view.Cast<HistoryEntry>().ToList();
+
+        string Summary(IReadOnlyCollection<HistoryEntry> items, string noun, string plural)
+        {
+            var perApp = RemoteApps.All
+                .Select(a => (App: a, N: items.Count(h => h.App == a)))
+                .Where(x => x.N > 0)
+                .Select(x => $"{x.N} {x.App}");
+            return string.Join("  ·  ", perApp.Prepend($"{items.Count} {(items.Count == 1 ? noun : plural)}"));
+        }
+
+        if (searching)
+        {
+            HistoryTitle.Text = "Resultados da busca";
+            HistoryCount.Text = visible.Count == 0
+                ? "Nada encontrado em nenhuma aba"
+                : $"{visible.Count} {(visible.Count == 1 ? "encontrado" : "encontrados")} em todas as abas";
+        }
+        else if (_activeGroup != null)
+        {
+            HistoryTitle.Text = _activeGroup;
+            HistoryCount.Text = visible.Count == 0 ? "Nenhuma máquina nesta aba" : Summary(visible, "máquina", "máquinas");
+        }
+        else
+        {
+            HistoryTitle.Text = "Histórico de conexões";
+            HistoryCount.Text = _history.Count == 0 ? "Nenhum cliente salvo" : Summary(_history, "acesso", "acessos");
+        }
+        TabMenuButton.Visibility = _activeGroup != null && !searching ? Visibility.Visible : Visibility.Collapsed;
+        HistoryList.Tag = _activeGroup != null && !searching ? "group" : null;
+
+        EmptyState.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        (EmptyTitle.Text, EmptyText.Text) = searching
+            ? ("Nada encontrado", "Nenhum acesso de nenhuma aba corresponde à busca.")
+            : _activeGroup != null
+                ? ("Nenhuma máquina aqui ainda",
+                   "Conecte com esta aba aberta, ou use o botão ✎ de um acesso para movê-lo para cá.")
+                : ("Nenhum acesso ainda", "As conexões feitas aparecem aqui, lembrando qual aplicativo funcionou.");
+
+        RebuildTabs();
+    }
+
+    // ───────────────────────── Abas ─────────────────────────
+
+    private void RebuildTabs()
+    {
+        bool searching = SearchBox.Text.Trim().Length > 0;
+        TabsPanel.Children.Clear();
+        TabsPanel.Children.Add(MakeTab(null, "Histórico de conexões", _history.Count, !searching && _activeGroup == null));
+        foreach (var g in _settings.Groups)
+        {
+            int n = _history.Count(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase));
+            TabsPanel.Children.Add(MakeTab(g, g, n, !searching && string.Equals(_activeGroup, g, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var add = new Button
+        {
+            Style = (Style)FindResource("IconButton"),
+            Content = "\uE710",
+            FontSize = 12,
+            Margin = new Thickness(4, 0, 0, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Nova aba (ex.: Padaria)",
+        };
+        System.Windows.Automation.AutomationProperties.SetName(add, "Nova aba");
+        add.Click += (_, _) => OpenTabPopup(add, rename: false);
+        TabsPanel.Children.Add(add);
+    }
+
+    private Button MakeTab(string? group, string label, int count, bool active)
+    {
+        var button = new Button
+        {
+            Style = (Style)FindResource("TabItemButton"),
+            Tag = active ? "active" : null,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    new TextBlock { Text = group == null ? "\uE81C" : "\uE8B7", FontSize = 11,
+                                    FontFamily = (FontFamily)FindResource("Icons"), VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = label, Margin = new Thickness(7, 0, 0, 0), MaxWidth = 180,
+                                    TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = count.ToString(), Margin = new Thickness(7, 0, 0, 0), FontWeight = FontWeights.Normal,
+                                    Foreground = (Brush)FindResource("TextFaintBrush") },
+                },
+            },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, label);
+        button.Click += (_, _) =>
+        {
+            _activeGroup = group;
+            if (SearchBox.Text.Length > 0) SearchBox.Text = ""; // limpar a busca já atualiza a lista
+            else RefreshHistoryView();
+        };
+        return button;
+    }
+
+    private void RefreshHistoryView()
     {
         _view.Refresh();
         UpdateHistoryHeader();
     }
 
-    private void UpdateHistoryHeader()
+    private string EnsureGroup(string name)
     {
-        int total = _history.Count;
-        var perApp = RemoteApps.All
-            .Select(a => (App: a, N: _history.Count(h => h.App == a)))
-            .Where(x => x.N > 0)
-            .Select(x => $"{x.N} {x.App}");
-        HistoryCount.Text = total == 0
-            ? "Nenhum cliente salvo"
-            : string.Join("  ·  ", perApp.Prepend($"{total} {(total == 1 ? "cliente" : "clientes")}"));
+        name = name.Trim();
+        var existing = _settings.Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (existing != null) return existing;
+        _settings.Groups.Add(name);
+        TrySaveSettings();
+        return name;
+    }
 
-        bool searching = SearchBox.Text.Trim().Length > 0;
-        bool empty = _view.IsEmpty;
-        EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = searching ? "Nada encontrado" : "Nenhum acesso ainda";
-        EmptyText.Text = searching
-            ? "Nenhum cliente corresponde à busca."
-            : "As conexões feitas aparecem aqui, lembrando qual aplicativo funcionou.";
+    private void TabMenu_Click(object sender, RoutedEventArgs e) => OpenTabPopup(TabMenuButton, rename: true);
+
+    private void OpenTabPopup(UIElement target, bool rename)
+    {
+        _tabRename = rename;
+        TabPopupTitle.Text = rename ? "Editar aba" : "Nova aba";
+        TabPopupHint.Text = rename
+            ? "Ao excluir, as máquinas continuam no Histórico de conexões."
+            : "Agrupe as máquinas de um cliente, como \"Padaria\".";
+        TabNameBox.Text = rename ? _activeGroup ?? "" : "";
+        TabDeleteButton.Visibility = rename ? Visibility.Visible : Visibility.Collapsed;
+        TabPopup.PlacementTarget = target;
+        TabPopup.HorizontalOffset = -12;
+        TabPopup.IsOpen = true;
+    }
+
+    private void TabPopup_Opened(object? sender, EventArgs e)
+    {
+        TabNameBox.Focus();
+        TabNameBox.SelectAll();
+    }
+
+    private void TabPopup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; SaveTab(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; TabPopup.IsOpen = false; }
+    }
+
+    private void TabSave_Click(object sender, RoutedEventArgs e) => SaveTab();
+
+    private void SaveTab()
+    {
+        var name = TabNameBox.Text.Trim();
+        if (name.Length == 0) { ShowToast("Dê um nome para a aba.", error: true); return; }
+
+        if (!_tabRename)
+        {
+            _activeGroup = EnsureGroup(name);
+        }
+        else if (_activeGroup != null && name != _activeGroup)
+        {
+            var old = _activeGroup;
+            bool clash = _settings.Groups.Any(g => g.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                                                   !g.Equals(old, StringComparison.OrdinalIgnoreCase));
+            if (clash) { ShowToast($"Já existe uma aba chamada \"{name}\".", error: true); return; }
+
+            _settings.Groups[_settings.Groups.FindIndex(g => g.Equals(old, StringComparison.OrdinalIgnoreCase))] = name;
+            foreach (var h in _history.Where(h => string.Equals(h.Group, old, StringComparison.OrdinalIgnoreCase)))
+                h.Group = name;
+            _activeGroup = name;
+            TrySaveSettings();
+            SaveHistory();
+        }
+
+        TabPopup.IsOpen = false;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        else RefreshHistoryView();
+    }
+
+    private void TabDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeGroup is not { } group) return;
+        int index = _settings.Groups.FindIndex(g => g.Equals(group, StringComparison.OrdinalIgnoreCase));
+        var moved = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        foreach (var h in moved) h.Group = null;
+        if (index >= 0) _settings.Groups.RemoveAt(index);
+        _activeGroup = null;
+        TrySaveSettings();
+        SaveHistory();
+        TabPopup.IsOpen = false;
+        RefreshHistoryView();
+
+        ShowToast($"Aba \"{group}\" excluída. As máquinas continuam no Histórico.", icon: "\uE74D",
+            actionText: "Desfazer", action: () =>
+            {
+                _settings.Groups.Insert(Math.Clamp(index, 0, _settings.Groups.Count), group);
+                foreach (var h in moved) h.Group = group;
+                _activeGroup = group;
+                TrySaveSettings();
+                SaveHistory();
+                RefreshHistoryView();
+            });
+    }
+
+    // ───────────────────────── Importar / exportar lista ─────────────────────────
+
+    private void ListMenu_Click(object sender, RoutedEventArgs e)
+    {
+        ListPopup.PlacementTarget = ListMenuButton;
+        ListPopup.HorizontalOffset = -(324 - ListMenuButton.ActualWidth) + 12;
+        ListPopup.IsOpen = true;
+    }
+
+    private void DownloadTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        ListPopup.IsOpen = false;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Salvar modelo de planilha",
+            FileName = "modelo-elo.csv",
+            Filter = "Planilha CSV (*.csv)|*.csv",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        SaveCsv(dialog.FileName, CsvList.Template(), "Modelo salvo. Preencha e use \"Importar lista\".");
+    }
+
+    private void ExportList_Click(object sender, RoutedEventArgs e)
+    {
+        ListPopup.IsOpen = false;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Exportar lista de acessos",
+            FileName = $"elo-acessos-{DateTime.Now:yyyy-MM-dd}.csv",
+            Filter = "Planilha CSV (*.csv)|*.csv",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        SaveCsv(dialog.FileName, CsvList.Export(_history), $"{_history.Count} acessos exportados.");
+    }
+
+    private void SaveCsv(string file, string content, string message)
+    {
+        try
+        {
+            CsvList.Save(file, content);
+            ShowToast(message, icon: "\uE73E", actionText: "Abrir", action: () =>
+            {
+                try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
+                catch (Exception ex) { ShowToast($"Não foi possível abrir: {ex.Message}", error: true); }
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Não foi possível salvar: {ex.Message}", error: true);
+        }
+    }
+
+    private void ImportList_Click(object sender, RoutedEventArgs e)
+    {
+        ListPopup.IsOpen = false;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Importar lista de acessos",
+            Filter = "Planilha CSV (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        CsvList.ParseResult result;
+        try { result = CsvList.Parse(CsvList.Load(dialog.FileName)); }
+        catch (Exception ex) { ShowToast($"Não foi possível ler o arquivo: {ex.Message}", error: true); return; }
+
+        int added = 0, updated = 0;
+        foreach (var row in result.Rows)
+        {
+            var group = row.Group != null ? EnsureGroup(row.Group) : null;
+            var entry = Find(row.Id);
+            if (entry == null)
+            {
+                _history.Add(new HistoryEntry
+                {
+                    RemoteId = row.Id,
+                    Name = row.Name,
+                    Group = group,
+                    App = row.App ?? (IdFormat.IsAddress(row.Id) ? RemoteApp.RDP : MostUsedApp()),
+                    Confirmed = row.App != null,
+                });
+                added++;
+            }
+            else
+            {
+                if (row.Name.Length > 0) entry.Name = row.Name;
+                if (group != null) entry.Group = group;
+                if (row.App is { } app && app != entry.App) { entry.App = app; entry.Confirmed = true; }
+                updated++;
+            }
+        }
+
+        if (added + updated > 0)
+        {
+            SaveHistory();
+            RefreshHistoryView();
+        }
+
+        var summary = $"{added} {(added == 1 ? "acesso importado" : "acessos importados")}" +
+                      (updated > 0 ? $", {updated} atualizado{(updated == 1 ? "" : "s")}" : "") +
+                      (result.Errors.Count > 0 ? $", {result.Errors.Count} com erro" : "") + ".";
+        ShowToast(summary, error: added + updated == 0, icon: added + updated > 0 ? "\uE73E" : null);
+
+        if (result.Errors.Count > 0)
+        {
+            var shown = result.Errors.Take(15).ToList();
+            if (result.Errors.Count > shown.Count) shown.Add($"... e mais {result.Errors.Count - shown.Count}.");
+            MessageBox.Show(this, "Estas linhas não foram importadas:\n\n" + string.Join("\n", shown) +
+                            "\n\nColunas esperadas: aba;nome;id;aplicativo (só o id é obrigatório).\n" +
+                            "Aplicativos aceitos: AnyDesk, RustDesk, TeamViewer, RDP.",
+                            "Importar lista", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // ───────────────────────── Balão de edição ─────────────────────────
+
+    private void OpenEditPopup(HistoryEntry h, UIElement target)
+    {
+        _editing = h;
+        _editGroup = h.Group;
+        EditSubtitle.Text = $"{h.DisplayId}  ·  {h.AppName}";
+        EditNameBox.Text = h.Name;
+        EditNewGroupBox.Text = "";
+        BuildEditGroups();
+        EditPopup.PlacementTarget = target;
+        // Alinha a borda direita do balão (330 + margens de 12) com o botão.
+        EditPopup.HorizontalOffset = -(354 - ((FrameworkElement)target).ActualWidth) + 12;
+        EditPopup.IsOpen = true;
+    }
+
+    private void BuildEditGroups()
+    {
+        EditGroupsPanel.Children.Clear();
+        foreach (var g in _settings.Groups.Cast<string?>().Prepend(null))
+        {
+            bool active = string.Equals(g, _editGroup, StringComparison.OrdinalIgnoreCase);
+            var chip = new Button
+            {
+                Style = (Style)FindResource("TabChip"),
+                Tag = active ? "active" : null,
+                Padding = new Thickness(11, 4, 11, 4),
+                FontSize = 12,
+                Content = g ?? "Sem aba",
+            };
+            chip.Click += (_, _) =>
+            {
+                _editGroup = g;
+                EditNewGroupBox.Text = "";
+                BuildEditGroups();
+            };
+            EditGroupsPanel.Children.Add(chip);
+        }
+    }
+
+    private void EditPopup_Opened(object? sender, EventArgs e)
+    {
+        EditNameBox.Focus();
+        EditNameBox.SelectAll();
+    }
+
+    private void EditPopup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; SaveEdit(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; EditPopup.IsOpen = false; }
+    }
+
+    private void EditSave_Click(object sender, RoutedEventArgs e) => SaveEdit();
+    private void EditCancel_Click(object sender, RoutedEventArgs e) => EditPopup.IsOpen = false;
+
+    private void SaveEdit()
+    {
+        if (_editing is not { } h) return;
+        var newGroup = EditNewGroupBox.Text.Trim();
+        if (newGroup.Length > 0) _editGroup = EnsureGroup(newGroup);
+
+        h.Name = EditNameBox.Text.Trim();
+        h.Group = _editGroup;
+        SaveHistory();
+        EditPopup.IsOpen = false;
+        RefreshHistoryView();
+        if (IdFormat.Normalize(IdBox.Text).Equals(h.RemoteId, StringComparison.OrdinalIgnoreCase))
+        {
+            NameBox.Text = h.Name;
+            _autoName = h.Name;
+            UpdateRecommendation();
+        }
+        ShowToast(h.Group == null ? $"{h.DisplayName} atualizado." : $"{h.DisplayName} salvo na aba {h.Group}.",
+                  icon: "\uE73E");
     }
 
     private void SaveHistory()
@@ -484,11 +876,7 @@ public partial class MainWindow : Window
 
     private void RowEdit_Click(object sender, RoutedEventArgs e)
     {
-        if (EntryOf(sender) is not { } h) return;
-        FillForm(h.RemoteId, keepName: false, name: h.Name);
-        NameBox.Focus();
-        NameBox.SelectAll();
-        ShowToast("Edite o nome ao lado; ele é salvo ao sair do campo.", icon: "\uE70F");
+        if (EntryOf(sender) is { } h) OpenEditPopup(h, (UIElement)sender);
     }
 
     private void RowDelete_Click(object sender, RoutedEventArgs e)

@@ -1,7 +1,7 @@
 <Window x:Class="AcessoRemoto.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Acesso Remoto" Icon="Assets/app.ico"
+        Title="Elo" Icon="Assets/app.ico"
         Width="1120" Height="730" MinWidth="940" MinHeight="620"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
@@ -14,6 +14,108 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <Style x:Key="TabChip" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Padding" Value="13,6"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="16" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface3Brush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="bd" Property="Background" Value="#297C8CFF"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TabItemButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
+            <Setter Property="Padding" Value="14,9,14,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="9,9,0,0" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface2Brush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="bd" Property="Background" Value="#1F7C8CFF"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MenuItemButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface3Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PopupCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="#343A4D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="18,16"/>
+            <Setter Property="Margin" Value="12"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.55" Color="Black"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="AppSquare" TargetType="Button" BasedOn="{StaticResource PillButton}">
             <Setter Property="Width" Value="30"/>
             <Setter Property="Height" Value="30"/>
@@ -42,8 +144,25 @@
                     </Border>
 
                     <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Border x:Name="groupChip" Grid.Column="1" CornerRadius="5" Padding="6,1"
+                                    Background="{StaticResource Surface3Brush}" Margin="8,0,0,0"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" FontSize="9"
+                                               VerticalAlignment="Center" Foreground="{StaticResource TextFaintBrush}"/>
+                                    <TextBlock Text="{Binding Group}" FontSize="11" Margin="4,0,0,0"
+                                               Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                             <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="13"
                                        Foreground="{StaticResource TextDimBrush}"/>
@@ -93,7 +212,7 @@
                         <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" Tag="{Binding}"
                                 Click="RowCopy_Click" ToolTip="Copiar ID"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE70F;" Tag="{Binding}"
-                                Click="RowEdit_Click" ToolTip="Editar nome"/>
+                                Click="RowEdit_Click" ToolTip="Editar nome e aba"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Tag="{Binding}"
                                 Click="RowDelete_Click" ToolTip="Remover do histórico"/>
                     </StackPanel>
@@ -120,6 +239,9 @@
                     <Setter TargetName="badge" Property="Background" Value="{StaticResource RdpGradient}"/>
                     <Setter TargetName="appName" Property="Foreground" Value="{StaticResource RdpBrush}"/>
                     <Setter TargetName="badgeText" Property="FontSize" Value="11.5"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="group">
+                    <Setter TargetName="groupChip" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="card" Property="Background" Value="{StaticResource Surface2Brush}"/>
@@ -158,9 +280,9 @@
                 <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                     <Image Source="Assets/logo-white.png" Width="24" Height="24"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock Text="Acesso Remoto" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0"
+                    <TextBlock Text="Elo" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"
                                VerticalAlignment="Center"/>
-                    <TextBlock Text="AnyDesk · RustDesk · TeamViewer · RDP" FontSize="12" Margin="10,1,0,0" VerticalAlignment="Center"
+                    <TextBlock Text="Acesso remoto  ·  AnyDesk · RustDesk · TeamViewer · RDP" FontSize="12" Margin="10,1,0,0" VerticalAlignment="Center"
                                Foreground="{StaticResource TextFaintBrush}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
@@ -365,21 +487,33 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <Grid Margin="0,0,12,16">
+                        <Grid Margin="0,0,12,14">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="0"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Últimos acessos" FontSize="22" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="HistoryCount" FontSize="12.5" Margin="0,4,0,0"
+                            <StackPanel VerticalAlignment="Center" Grid.ColumnSpan="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="HistoryTitle" Text="Histórico de conexões" FontSize="22" FontWeight="SemiBold"
+                                               MaxWidth="330" TextTrimming="CharacterEllipsis"/>
+                                    <Button x:Name="TabMenuButton" Style="{StaticResource IconButton}" Content="&#xE712;"
+                                            Margin="8,2,0,0" Visibility="Collapsed" Click="TabMenu_Click"
+                                            ToolTip="Renomear ou excluir esta aba"/>
+                                </StackPanel>
+                                <TextBlock x:Name="HistoryCount" FontSize="12.5" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource TextDimBrush}"/>
                             </StackPanel>
-                            <Grid Grid.Column="2" Width="250">
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="ListMenuButton" Style="{StaticResource IconButton}"
+                                    Content="&#xE8FD;" FontSize="15" Width="38" Height="38" Margin="12,0,6,0"
+                                    Click="ListMenu_Click"
+                                    ToolTip="Importar ou exportar lista de acessos (CSV)"/>
+                            <Grid Width="230">
                                 <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Height="38" FontSize="13"
                                          Padding="34,0,10,0" Tag="Buscar por nome ou ID"
                                          TextChanged="SearchBox_TextChanged"/>
@@ -387,23 +521,29 @@
                                            Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                            Foreground="{StaticResource TextFaintBrush}"/>
                             </Grid>
+                            </StackPanel>
                         </Grid>
 
-                        <ListBox x:Name="HistoryList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                        <Border Grid.Row="1" Margin="0,0,12,12" BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="0,0,0,1">
+                            <WrapPanel x:Name="TabsPanel"/>
+                        </Border>
+
+                        <ListBox x:Name="HistoryList" Grid.Row="2" Background="Transparent" BorderThickness="0"
                                  Foreground="{StaticResource TextBrush}"
                                  Padding="0,0,8,0" ItemTemplate="{StaticResource HistoryItem}"
                                  ItemContainerStyle="{StaticResource HistoryItemContainer}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VirtualizingPanel.ScrollUnit="Pixel"/>
 
-                        <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center"
+                        <StackPanel x:Name="EmptyState" Grid.Row="2" VerticalAlignment="Center"
                                     HorizontalAlignment="Center" Margin="0,0,0,40">
                             <Image Source="Assets/logo-white.png" Width="88" Height="88" Opacity="0.14"
                                    RenderOptions.BitmapScalingMode="HighQuality"/>
                             <TextBlock x:Name="EmptyTitle" Text="Nenhum acesso ainda" FontSize="15" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Margin="0,16,0,0"/>
                             <TextBlock x:Name="EmptyText" FontSize="12.5" HorizontalAlignment="Center" Margin="0,6,0,0"
-                                       TextAlignment="Center" Foreground="{StaticResource TextDimBrush}"
+                                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" LineHeight="18" Foreground="{StaticResource TextDimBrush}"
                                        Text="As conexões feitas aparecem aqui, lembrando qual aplicativo funcionou."/>
                         </StackPanel>
                     </Grid>
@@ -457,6 +597,115 @@
                     </StackPanel>
                 </Button>
             </Grid>
+
+            <!-- Balão: editar acesso -->
+            <Popup x:Name="EditPopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
+                   PopupAnimation="Fade" Opened="EditPopup_Opened">
+                <Border Style="{StaticResource PopupCard}" Width="330">
+                    <StackPanel>
+                        <TextBlock Text="Editar acesso" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"/>
+                        <TextBlock x:Name="EditSubtitle" FontFamily="{StaticResource Mono}" FontSize="12"
+                                   Margin="0,3,0,14" Foreground="{StaticResource TextDimBrush}"/>
+                        <TextBlock Text="NOME" Style="{StaticResource Label}"/>
+                        <TextBox x:Name="EditNameBox" Style="{StaticResource Input}" Height="38" FontSize="13.5"
+                                 Tag="Ex.: Caixa 1" KeyDown="EditPopup_KeyDown"/>
+                        <TextBlock Text="ABA" Style="{StaticResource Label}" Margin="2,14,0,8"/>
+                        <WrapPanel x:Name="EditGroupsPanel"/>
+                        <TextBox x:Name="EditNewGroupBox" Style="{StaticResource Input}" Height="34" FontSize="12.5"
+                                 Margin="0,2,0,0" Tag="+ Criar nova aba e mover para ela" KeyDown="EditPopup_KeyDown"/>
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Style="{StaticResource GhostButton}" Content="Cancelar" Padding="8,8"
+                                    Click="EditCancel_Click"/>
+                            <Button Grid.Column="2" Style="{StaticResource BigButton}" Height="36" FontSize="13"
+                                    Background="{StaticResource AccentBrush}" Content="Salvar" Click="EditSave_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- Menu: importar / exportar lista -->
+            <Popup x:Name="ListPopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
+                   PopupAnimation="Fade">
+                <Border Style="{StaticResource PopupCard}" Width="300" Padding="8">
+                    <StackPanel>
+                        <Button Style="{StaticResource MenuItemButton}" Click="ImportList_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource Icons}" FontSize="14" Width="22"
+                                           VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}"/>
+                                <StackPanel Margin="8,0,0,0">
+                                    <TextBlock Text="Importar lista" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Adiciona acessos de uma planilha .csv" FontSize="11.5"
+                                               Foreground="{StaticResource TextDimBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MenuItemButton}" Click="DownloadTemplate_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource Icons}" FontSize="14" Width="22"
+                                           VerticalAlignment="Center" Foreground="{StaticResource SuccessBrush}"/>
+                                <StackPanel Margin="8,0,0,0">
+                                    <TextBlock Text="Baixar modelo de planilha" FontWeight="SemiBold"/>
+                                    <TextBlock Text="aba ; nome ; id ; aplicativo" FontSize="11.5"
+                                               FontFamily="{StaticResource Mono}" Foreground="{StaticResource TextDimBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Border Height="1" Background="{StaticResource LineBrush}" Margin="6,4"/>
+                        <Button Style="{StaticResource MenuItemButton}" Click="ExportList_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xEDE1;" FontFamily="{StaticResource Icons}" FontSize="14" Width="22"
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}"/>
+                                <StackPanel Margin="8,0,0,0">
+                                    <TextBlock Text="Exportar lista" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Backup ou para enviar a um colega" FontSize="11.5"
+                                               Foreground="{StaticResource TextDimBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- Balão: nova aba / editar aba -->
+            <Popup x:Name="TabPopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
+                   PopupAnimation="Fade" Opened="TabPopup_Opened">
+                <Border Style="{StaticResource PopupCard}" Width="300">
+                    <StackPanel>
+                        <TextBlock x:Name="TabPopupTitle" Text="Nova aba" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"/>
+                        <TextBlock x:Name="TabPopupHint" FontSize="12" Margin="0,3,0,14" TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextDimBrush}"
+                                   Text="Agrupe as máquinas de um cliente, como &quot;Padaria&quot;."/>
+                        <TextBlock Text="NOME DA ABA" Style="{StaticResource Label}"/>
+                        <TextBox x:Name="TabNameBox" Style="{StaticResource Input}" Height="38" FontSize="13.5"
+                                 Tag="Ex.: Padaria Central" KeyDown="TabPopup_KeyDown"/>
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="TabDeleteButton" Style="{StaticResource GhostButton}" Padding="10,8"
+                                    Foreground="{StaticResource DangerBrush}" Click="TabDelete_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" FontSize="11"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Text="Excluir aba" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource BigButton}" Height="36" FontSize="13"
+                                    Width="110" Background="{StaticResource AccentBrush}" Content="Salvar"
+                                    Click="TabSave_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Popup>
 
             <!-- Toast -->
             <Border x:Name="Toast" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
