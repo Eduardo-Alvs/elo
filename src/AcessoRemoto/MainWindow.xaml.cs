@@ -1104,6 +1104,7 @@ public partial class MainWindow : Window
             var current = _settings.GetPath(app);
             if (string.IsNullOrEmpty(current) || !File.Exists(current))
                 _settings.SetPath(app, RemoteLauncher.Detect(app));
+            AppIcons.SetPath(app, _settings.GetPath(app));
         }
         TrySaveSettings();
         UpdateFooter();
@@ -1112,6 +1113,7 @@ public partial class MainWindow : Window
     private void SetPath(RemoteApp app, string path)
     {
         _settings.SetPath(app, path);
+        AppIcons.SetPath(app, path);
         TrySaveSettings();
         UpdateFooter();
     }

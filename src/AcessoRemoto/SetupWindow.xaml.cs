@@ -170,27 +170,12 @@ public partial class SetupWindow : Window
 
     private Border AppCard(RemoteApp app, string name, string description, FrameworkElement action)
     {
-        var (gradient, initial) = app switch
-        {
-            RemoteApp.AnyDesk => ("AnyGradient", "A"),
-            RemoteApp.RustDesk => ("RustGradient", "R"),
-            RemoteApp.TeamViewer => ("TvGradient", "T"),
-            _ => ("RdpGradient", "RDP"),
-        };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        grid.Children.Add(new Border
-        {
-            Width = 38, Height = 38, CornerRadius = new CornerRadius(10), Background = (Brush)FindResource(gradient),
-            Child = new TextBlock
-            {
-                Text = initial, Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = initial.Length > 1 ? 11 : 16,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-        });
+        grid.Children.Add(new Controls.AppLogo { App = app, Width = 38, Height = 38, CornerRadius = new CornerRadius(10) });
         var text = new StackPanel { Margin = new Thickness(14, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = description, FontSize = 12, Margin = new Thickness(0, 2, 0, 0),

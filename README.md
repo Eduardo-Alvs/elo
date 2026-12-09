@@ -83,6 +83,7 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado. |
 | 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o acesso fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
 | 🗂️ **Abas por cliente** | Clique no título (**Histórico de conexões ▾**) para trocar de aba e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
+| 🎨 **Logos oficiais** | Cada acesso mostra o logo do AnyDesk, RustDesk ou TeamViewer, lido do próprio programa instalado, e o RDP aparece com o logo do Windows. |
 | 🧱 **Lista ou blocos** | Veja os acessos em lista detalhada, blocos grandes (cartões com a cor do app) ou blocos pequenos. |
 | ↕️ **Ordenar** | Por mais recentes, nome, aplicativo ou mais acessados. A escolha fica salva. |
 | 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo ou aba, e veja de que aba vem cada resultado. |
@@ -132,6 +133,8 @@ TeamViewer.exe -i <ID> [--Password <senha>]
 mstsc.exe      /v:<IP ou nome>                 # usuário e senha na janela do Windows
 ```
 
+Os logos do AnyDesk, RustDesk e TeamViewer são lidos do ícone dos executáveis instalados (nenhum logo de terceiros vem no Elo). Se um deles não estiver instalado, aparece a inicial na cor do app.
+
 Os dados ficam só no computador, em `%APPDATA%\AcessoRemoto\`:
 
 | Arquivo | Conteúdo |
@@ -154,7 +157,7 @@ Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 # Gera em dist\ o instalador e o executável portátil para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.3.0
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.3.1
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64

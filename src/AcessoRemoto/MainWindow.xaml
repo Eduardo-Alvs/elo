@@ -1,6 +1,7 @@
 <Window x:Class="AcessoRemoto.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AcessoRemoto.Controls"
         Title="Elo" Icon="Assets/app.ico"
         Width="1120" Height="730" MinWidth="940" MinHeight="620"
         WindowStartupLocation="CenterScreen"
@@ -161,6 +162,14 @@
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="Background" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="Opacity" Value="0.55"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Opacity" Value="1"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="HistoryItem">
@@ -174,11 +183,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="badge" Width="40" Height="40" CornerRadius="10"
-                            Background="{StaticResource RustGradient}" VerticalAlignment="Center">
-                        <TextBlock x:Name="badgeText" Text="{Binding Initial}" Foreground="White" FontSize="17" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <c:AppLogo App="{Binding App}" Width="40" Height="40" CornerRadius="10" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
                         <Grid>
@@ -225,15 +230,18 @@
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Margin="0,0,8,0"
                                     Visibility="{Binding IsIdentifier, Converter={StaticResource BoolToVis}}">
-                            <Button x:Name="sqAny" Style="{StaticResource AppSquare}" Content="A" Tag="{Binding}"
-                                    CommandParameter="AnyDesk" Click="RowApp_Click" Foreground="#FF8A84"
-                                    Background="{StaticResource AnyTintBrush}" ToolTip="Conectar com AnyDesk"/>
-                            <Button x:Name="sqRust" Style="{StaticResource AppSquare}" Content="R" Tag="{Binding}"
-                                    CommandParameter="RustDesk" Click="RowApp_Click" Foreground="#7EB0FF"
-                                    Background="{StaticResource RustTintBrush}" ToolTip="Conectar com RustDesk"/>
-                            <Button x:Name="sqTv" Style="{StaticResource AppSquare}" Content="T" Tag="{Binding}"
-                                    CommandParameter="TeamViewer" Click="RowApp_Click" Foreground="#7FD6F7"
-                                    Background="{StaticResource TvTintBrush}" ToolTip="Conectar com TeamViewer"/>
+                            <Button x:Name="sqAny" Style="{StaticResource AppSquare}" Tag="{Binding}"
+                                    CommandParameter="AnyDesk" Click="RowApp_Click" ToolTip="Conectar com AnyDesk">
+                                <c:AppLogo App="AnyDesk" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
+                            <Button x:Name="sqRust" Style="{StaticResource AppSquare}" Tag="{Binding}"
+                                    CommandParameter="RustDesk" Click="RowApp_Click" ToolTip="Conectar com RustDesk">
+                                <c:AppLogo App="RustDesk" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
+                            <Button x:Name="sqTv" Style="{StaticResource AppSquare}" Tag="{Binding}"
+                                    CommandParameter="TeamViewer" Click="RowApp_Click" ToolTip="Conectar com TeamViewer">
+                                <c:AppLogo App="TeamViewer" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
                         </StackPanel>
                         <Button Style="{StaticResource PillButton}" Tag="{Binding}" CommandParameter="RDP"
                                 Click="RowApp_Click" Foreground="White" Background="{StaticResource RdpGradient}"
@@ -241,9 +249,8 @@
                                 ToolTip="Conectar pela Área de Trabalho Remota"
                                 Visibility="{Binding IsAddress, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE839;" FontFamily="{StaticResource Icons}" FontSize="11"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Text="Conectar RDP" Margin="6,0,0,0"/>
+                                <c:AppLogo App="RDP" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center"/>
+                                <TextBlock Text="Conectar RDP" Margin="7,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" Tag="{Binding}"
@@ -257,25 +264,24 @@
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding AppName}" Value="AnyDesk">
-                    <Setter TargetName="badge" Property="Background" Value="{StaticResource AnyGradient}"/>
                     <Setter TargetName="appName" Property="Foreground" Value="{StaticResource AnyBrush}"/>
-                    <Setter TargetName="sqAny" Property="Background" Value="{StaticResource AnyGradient}"/>
-                    <Setter TargetName="sqAny" Property="Foreground" Value="White"/>
+                    <Setter TargetName="sqAny" Property="BorderBrush" Value="{StaticResource AnyBrush}"/>
+                    <Setter TargetName="sqAny" Property="Background" Value="{StaticResource AnyTintBrush}"/>
+                    <Setter TargetName="sqAny" Property="Opacity" Value="1"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding AppName}" Value="RustDesk">
-                    <Setter TargetName="sqRust" Property="Background" Value="{StaticResource RustGradient}"/>
-                    <Setter TargetName="sqRust" Property="Foreground" Value="White"/>
+                    <Setter TargetName="sqRust" Property="BorderBrush" Value="{StaticResource RustBrush}"/>
+                    <Setter TargetName="sqRust" Property="Background" Value="{StaticResource RustTintBrush}"/>
+                    <Setter TargetName="sqRust" Property="Opacity" Value="1"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding AppName}" Value="TeamViewer">
-                    <Setter TargetName="badge" Property="Background" Value="{StaticResource TvGradient}"/>
                     <Setter TargetName="appName" Property="Foreground" Value="{StaticResource TvBrush}"/>
-                    <Setter TargetName="sqTv" Property="Background" Value="{StaticResource TvGradient}"/>
-                    <Setter TargetName="sqTv" Property="Foreground" Value="White"/>
+                    <Setter TargetName="sqTv" Property="BorderBrush" Value="{StaticResource TvBrush}"/>
+                    <Setter TargetName="sqTv" Property="Background" Value="{StaticResource TvTintBrush}"/>
+                    <Setter TargetName="sqTv" Property="Opacity" Value="1"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding AppName}" Value="RDP">
-                    <Setter TargetName="badge" Property="Background" Value="{StaticResource RdpGradient}"/>
                     <Setter TargetName="appName" Property="Foreground" Value="{StaticResource RdpBrush}"/>
-                    <Setter TargetName="badgeText" Property="FontSize" Value="11.5"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="group">
                     <Setter TargetName="groupChip" Property="Visibility" Value="Collapsed"/>
@@ -299,9 +305,8 @@
                     <Border x:Name="cover" CornerRadius="11,11,0,0" Background="{StaticResource RustGradient}">
                         <Grid>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Border Width="44" Height="44" CornerRadius="12" Background="#33FFFFFF" HorizontalAlignment="Center">
-                                    <TextBlock x:Name="coverText" Text="{Binding Initial}" Foreground="White" FontSize="20"
-                                               FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border CornerRadius="14" Background="#40FFFFFF" Padding="3" HorizontalAlignment="Center">
+                                    <c:AppLogo App="{Binding App}" Width="46" Height="46" CornerRadius="11"/>
                                 </Border>
                                 <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="12"
                                            Foreground="#E6FFFFFF" HorizontalAlignment="Center" Margin="0,8,0,0"
@@ -347,7 +352,6 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding AppName}" Value="RDP">
                     <Setter TargetName="cover" Property="Background" Value="{StaticResource RdpGradient}"/>
-                    <Setter TargetName="coverText" Property="FontSize" Value="15"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
@@ -365,10 +369,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="cover" Width="38" Height="38" CornerRadius="7" Background="{StaticResource RustGradient}">
-                        <TextBlock x:Name="coverText" Text="{Binding Initial}" Foreground="White" FontSize="16"
-                                   FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <c:AppLogo App="{Binding App}" Width="38" Height="38" CornerRadius="8"/>
                     <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="6" Height="6" Fill="{StaticResource SuccessBrush}" Margin="0,1,6,0"
@@ -388,16 +389,6 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding AppName}" Value="AnyDesk">
-                    <Setter TargetName="cover" Property="Background" Value="{StaticResource AnyGradient}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding AppName}" Value="TeamViewer">
-                    <Setter TargetName="cover" Property="Background" Value="{StaticResource TvGradient}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding AppName}" Value="RDP">
-                    <Setter TargetName="cover" Property="Background" Value="{StaticResource RdpGradient}"/>
-                    <Setter TargetName="coverText" Property="FontSize" Value="12"/>
-                </DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
                 </DataTrigger>
@@ -537,9 +528,10 @@
                                     <Button Style="{StaticResource BigButton}" Height="52" Tag="AnyDesk" x:Name="BtnAnyDesk"
                                             Background="{StaticResource AnyGradient}" Click="AppButton_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" FontSize="15"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text="AnyDesk" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="AnyDesk" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="AnyDesk" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Border x:Name="AnyRec" CornerRadius="6" Background="White" Padding="7,2"
@@ -553,9 +545,10 @@
                                     <Button Style="{StaticResource BigButton}" Height="52" Tag="RustDesk" x:Name="BtnRustDesk"
                                             Background="{StaticResource RustGradient}" Click="AppButton_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" FontSize="15"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text="RustDesk" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="RustDesk" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="RustDesk" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Border x:Name="RustRec" CornerRadius="6" Background="White" Padding="7,2"
@@ -569,9 +562,10 @@
                                     <Button Style="{StaticResource BigButton}" Height="52" Tag="TeamViewer" x:Name="BtnTeamViewer"
                                             Background="{StaticResource TvGradient}" Click="AppButton_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" FontSize="15"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text="TeamViewer" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="TeamViewer" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="TeamViewer" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Border x:Name="TvRec" CornerRadius="6" Background="White" Padding="7,2"
@@ -585,9 +579,10 @@
                                     <Button Style="{StaticResource BigButton}" Height="52" Tag="RDP" x:Name="BtnRDP"
                                             Background="{StaticResource RdpGradient}" Click="AppButton_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE839;" FontFamily="{StaticResource Icons}" FontSize="15"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text="RDP" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="RDP" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="RDP" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Border x:Name="RdpRec" CornerRadius="6" Background="White" Padding="7,2"
