@@ -13,6 +13,10 @@ public static class Storage
     /// </summary>
     public static readonly string Folder = ResolveFolder();
 
+    /// <summary>Pasta escolhida com --data (o Elo aberto normalmente usa outra).</summary>
+    public static bool IsCustomFolder =>
+        Environment.GetCommandLineArgs().Any(a => a.Equals("--data", StringComparison.OrdinalIgnoreCase));
+
     private static string ResolveFolder()
     {
         var args = Environment.GetCommandLineArgs();
