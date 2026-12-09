@@ -1,0 +1,393 @@
+<Window x:Class="AcessoRemoto.ImporterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AcessoRemoto.Controls"
+        Title="Importador do Elo" Icon="Assets/app.ico"
+        Width="980" Height="680" MinWidth="880" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Chave liga/desliga (igual à do instalador) -->
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="track" Width="40" Height="22" CornerRadius="11"
+                                    Background="{StaticResource Surface3Brush}" BorderBrush="#3A4158" BorderThickness="1">
+                                <Ellipse x:Name="knob" Width="16" Height="16" Fill="#8C93A8"
+                                         HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                            </Border>
+                            <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="track" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="track" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="knob" Property="Fill" Value="White"/>
+                                <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="knob" Property="Margin" Value="0,0,2,0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Caixa de seleção quadrada -->
+        <Style x:Key="Check" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="box" Width="20" Height="20" CornerRadius="6"
+                                    Background="{StaticResource Surface2Brush}" BorderBrush="#454D66" BorderThickness="1.5">
+                                <TextBlock x:Name="mark" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="11"
+                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="9,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="box" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="{x:Null}">
+                                <Setter TargetName="box" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="mark" Property="Text" Value="&#xE738;"/>
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Cartão de escolha (modo de importação) -->
+        <Style x:Key="ChoiceCard" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="card" CornerRadius="14" Padding="20,18" BorderThickness="1.5"
+                                Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="dot" Width="22" Height="22" CornerRadius="11" BorderThickness="2"
+                                        BorderBrush="#4A5270" VerticalAlignment="Top" Margin="0,2,16,0">
+                                    <Ellipse x:Name="inner" Width="10" Height="10" Fill="{StaticResource AccentBrush}"
+                                             Visibility="Collapsed"/>
+                                </Border>
+                                <ContentPresenter Grid.Column="1"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="#3A4362"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="card" Property="Background" Value="#147C8CFF"/>
+                                <Setter TargetName="dot" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="inner" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Chip de filtro / cliente -->
+        <Style x:Key="Chip" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" CornerRadius="16" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="#3A4362"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RowItem" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="ImportRow">
+            <Border x:Name="row" CornerRadius="10" Padding="12,8" Margin="0,0,0,6" BorderThickness="1"
+                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="200"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Style="{StaticResource Check}" IsChecked="{Binding Selected, Mode=TwoWay}"
+                              VerticalAlignment="Center"/>
+                    <c:AppLogo Grid.Column="1" App="{Binding App}" Width="32" Height="32" CornerRadius="8"
+                               Margin="12,0,12,0" VerticalAlignment="Center"/>
+                    <TextBox Grid.Column="2" Style="{StaticResource Input}" Height="34" FontSize="13"
+                             Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Tag="Nome da máquina" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="13"/>
+                        <TextBlock Text="{Binding Details}" FontSize="11" Foreground="{StaticResource TextFaintBrush}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <Border x:Name="client" Grid.Column="4" CornerRadius="12" Padding="10,4" MinWidth="96" MaxWidth="170"
+                            Background="{StaticResource Surface2Brush}" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock x:Name="clientText" Text="{Binding ClientText}" FontSize="12" TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextFaintBrush}"/>
+                    </Border>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Selected}" Value="True">
+                    <Setter TargetName="row" Property="BorderBrush" Value="#807C8CFF"/>
+                    <Setter TargetName="row" Property="Background" Value="#127C8CFF"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasClient}" Value="True">
+                    <Setter TargetName="client" Property="Background" Value="#267C8CFF"/>
+                    <Setter TargetName="clientText" Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                    <Setter TargetName="clientText" Property="FontWeight" Value="SemiBold"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Lateral com a marca e os passos -->
+            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+                <Grid Margin="28,30,24,24">
+                    <StackPanel>
+                        <Image Source="Assets/logo-white.png" Width="56" Height="56" HorizontalAlignment="Left"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="Importador" FontSize="26" FontWeight="SemiBold" Margin="0,16,0,0"/>
+                        <TextBlock Text="Traga para o Elo as conexões do AnyDesk e do RustDesk" FontSize="12.5"
+                                   TextWrapping="Wrap" LineHeight="18" Margin="0,4,0,0"
+                                   Foreground="{StaticResource TextDimBrush}"/>
+                        <StackPanel x:Name="StepsPanel" Margin="0,36,0,0"/>
+                    </StackPanel>
+                    <TextBlock VerticalAlignment="Bottom" FontSize="11" TextWrapping="Wrap" LineHeight="16"
+                               Foreground="{StaticResource TextFaintBrush}"
+                               Text="Só lê. Nada é alterado no AnyDesk ou no RustDesk e nenhuma senha é copiada."/>
+                </Grid>
+            </Border>
+
+            <!-- Minimizar / maximizar / fechar -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Height="40" Click="Minimize_Click"/>
+                <Button Style="{StaticResource CaptionButton}" Content="&#xE922;" Height="40" Click="Maximize_Click"/>
+                <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Height="40" Click="Close_Click"/>
+            </StackPanel>
+
+            <Grid Grid.Column="1" Margin="40,50,40,26">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 1. O que foi encontrado -->
+                <StackPanel x:Name="PageScan">
+                    <TextBlock Text="Conexões encontradas" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ScanIntro" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" Margin="0,10,0,22"
+                               Foreground="{StaticResource TextDimBrush}"
+                               Text="Procurando no AnyDesk e no RustDesk deste computador…"/>
+                    <StackPanel x:Name="SourcesPanel"/>
+                    <ProgressBar x:Name="ScanProgress" Height="4" IsIndeterminate="True" Margin="0,4,0,0"
+                                 Foreground="{StaticResource AccentBrush}" Background="{StaticResource Surface3Brush}"
+                                 BorderThickness="0"/>
+                    <CheckBox x:Name="IncludeExistingBox" Style="{StaticResource Switch}" Margin="2,20,0,0"
+                              Visibility="Collapsed" Checked="IncludeExisting_Changed" Unchecked="IncludeExisting_Changed">
+                        <TextBlock x:Name="IncludeExistingText" FontSize="13.5"/>
+                    </CheckBox>
+                </StackPanel>
+
+                <!-- 2. Como importar -->
+                <StackPanel x:Name="PageMode" Visibility="Collapsed">
+                    <TextBlock Text="Como quer importar?" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ModeIntro" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" Margin="0,10,0,22"
+                               Foreground="{StaticResource TextDimBrush}"/>
+
+                    <RadioButton x:Name="ModeGeneral" Style="{StaticResource ChoiceCard}" GroupName="mode" IsChecked="True"
+                                 Checked="Mode_Changed">
+                        <StackPanel>
+                            <TextBlock Text="Tudo de uma vez" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19" Margin="0,4,0,12"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       Text="Todas vão para uma aba só. Depois, no Elo, você renomeia as máquinas e move cada uma para a aba do cliente."/>
+                            <TextBlock Text="NOME DA ABA" Style="{StaticResource Label}"/>
+                            <TextBox x:Name="GeneralTabBox" Style="{StaticResource Input}" Height="38" FontSize="13.5"
+                                     Width="300" HorizontalAlignment="Left" Text="Organizar" Tag="Organizar"
+                                     GotFocus="GeneralTabBox_GotFocus"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="ModeClients" Style="{StaticResource ChoiceCard}" GroupName="mode" Margin="0,12,0,0"
+                                 Checked="Mode_Changed">
+                        <StackPanel>
+                            <TextBlock Text="Por cliente" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19" Margin="0,4,0,0"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       Text="Escolha agora quais máquinas são de cada cliente e dê nome a elas. Cada cliente vira uma aba no Elo."/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- 3. Por cliente -->
+                <Grid x:Name="PageClients" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel>
+                        <TextBlock Text="Separe por cliente" FontSize="24" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19" Margin="0,6,0,14"
+                                   Foreground="{StaticResource TextDimBrush}"
+                                   Text="Marque as máquinas, escreva o nome do cliente embaixo e clique em &quot;Definir cliente&quot;. Os nomes das máquinas podem ser editados na própria lista."/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="SelectAllBox" Style="{StaticResource Check}" IsThreeState="False"
+                                  VerticalAlignment="Center" Margin="13,0,14,0" Click="SelectAll_Click"
+                                  ToolTip="Marcar / desmarcar as que estão na lista"/>
+                        <TextBox x:Name="SearchBox" Grid.Column="1" Style="{StaticResource Input}" Height="38" FontSize="13.5"
+                                 Tag="Buscar por nome, ID, sistema ou cliente" TextChanged="Search_Changed"/>
+                        <StackPanel x:Name="FilterPanel" Grid.Column="2" Orientation="Horizontal" Margin="12,6,0,0"/>
+                    </Grid>
+
+                    <ListBox x:Name="ItemsList" Grid.Row="2" ItemTemplate="{StaticResource ImportRow}"
+                             ItemContainerStyle="{StaticResource RowItem}" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel" Padding="0"/>
+                    <TextBlock x:Name="EmptyText" Grid.Row="2" Text="Nada encontrado com esse filtro."
+                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13"
+                               Foreground="{StaticResource TextFaintBrush}" Visibility="Collapsed"/>
+
+                    <!-- Barra para definir o cliente das marcadas -->
+                    <Border Grid.Row="3" CornerRadius="12" Background="{StaticResource SurfaceBrush}" Margin="0,8,0,0"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="14,12">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SelectedText" Text="0 marcadas" FontSize="13" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" MinWidth="96"/>
+                                <TextBox x:Name="ClientBox" Grid.Column="1" Style="{StaticResource Input}" Height="36"
+                                         FontSize="13.5" Margin="10,0" Tag="Nome do cliente (ex.: Padaria Central)"
+                                         KeyDown="ClientBox_KeyDown"/>
+                                <Button x:Name="AssignButton" Grid.Column="2" Style="{StaticResource BigButton}" Height="36" FontSize="13"
+                                        Background="{StaticResource AccentBrush}" Click="AssignClient_Click">
+                                    <TextBlock Text="Definir cliente" Margin="16,0"/>
+                                </Button>
+                                <Button Grid.Column="3" Style="{StaticResource GhostButton}" Content="Tirar cliente"
+                                        Padding="14,8" Margin="8,0,0,0" Click="ClearClient_Click"/>
+                            </Grid>
+                            <WrapPanel x:Name="ClientChips" Margin="0,10,0,-6"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 4. Pronto -->
+                <StackPanel x:Name="PageDone" Visibility="Collapsed">
+                    <Border Width="64" Height="64" CornerRadius="32" Background="#2234D399" HorizontalAlignment="Left">
+                        <TextBlock Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="28"
+                                   Foreground="{StaticResource SuccessBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock x:Name="DoneTitle" Text="Importado!" FontSize="26" FontWeight="SemiBold" Margin="0,18,0,0"/>
+                    <TextBlock x:Name="DoneText" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" Margin="0,10,0,0"
+                               Foreground="{StaticResource TextDimBrush}"/>
+                    <StackPanel x:Name="DoneSummary" Margin="0,18,0,0"/>
+                </StackPanel>
+
+                <!-- Botões -->
+                <Grid Grid.Row="1" Margin="0,14,0,0">
+                    <Button x:Name="BackButton" Style="{StaticResource GhostButton}" Content="Voltar" Padding="18,9"
+                            HorizontalAlignment="Left" Visibility="Collapsed" Click="Back_Click"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <CheckBox x:Name="UnassignedBox" Style="{StaticResource Switch}" IsChecked="True"
+                                  VerticalAlignment="Center" Margin="0,0,18,0" Visibility="Collapsed"
+                                  Checked="Unassigned_Changed" Unchecked="Unassigned_Changed">
+                            <TextBlock x:Name="UnassignedText" FontSize="12.5" Foreground="{StaticResource TextDimBrush}"/>
+                        </CheckBox>
+                        <Button x:Name="NextButton" Style="{StaticResource BigButton}" Height="42" FontSize="14"
+                                MinWidth="150" Background="{StaticResource AccentBrush}" Click="Next_Click"
+                                IsEnabled="False">
+                            <TextBlock x:Name="NextText" Text="Continuar" Margin="22,0"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -32,8 +32,19 @@ public partial class App : Application
             return;
         }
 
+        bool forceApp = Has("--app");
+        int scanFrom = Array.FindIndex(args, a => a.Equals("--scan-from", StringComparison.OrdinalIgnoreCase));
+        if (scanFrom >= 0 && scanFrom + 1 < args.Length) LocalScan.RootOverride = args[scanFrom + 1];
+
+        // Importador: "Elo-Importador*.exe" ou --importar.
+        if (!forceApp && (Has("--importar") || IsImporterLaunch()))
+        {
+            new ImporterWindow(new StorageImportTarget(), standalone: true).Show();
+            return;
+        }
+
         // Instalador: "Elo-Setup-*.exe" ou --install.
-        if (Installer.IsSetupLaunch(args) && !Installer.IsRunningInstalledCopy)
+        if (!forceApp && Installer.IsSetupLaunch(args) && !Installer.IsRunningInstalledCopy)
         {
             if (silent)
             {
@@ -46,6 +57,10 @@ public partial class App : Application
 
         new MainWindow().Show();
     }
+
+    private static bool IsImporterLaunch() =>
+        System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "")
+            .Contains("Importador", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>--silent [--no-desktop] [--apps anydesk,rustdesk,teamviewer] — para instalação por TI.</summary>
     private static int SilentInstall(string[] args)

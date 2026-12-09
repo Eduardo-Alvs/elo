@@ -28,6 +28,9 @@ public static class Installer
     private static string StartMenuShortcut =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Elo.lnk");
 
+    private static string ImporterShortcut =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Elo Importador.lnk");
+
     private static string DesktopShortcut =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Elo.lnk");
 
@@ -62,6 +65,8 @@ public static class Installer
         File.Move(temp, InstalledExe, overwrite: true);
 
         CreateShortcut(StartMenuShortcut);
+        CreateShortcut(ImporterShortcut, "--importar",
+                       "Elo Importador - traz as conexões do AnyDesk e do RustDesk para o Elo");
         if (desktopShortcut) CreateShortcut(DesktopShortcut);
         else TryDelete(DesktopShortcut);
 
@@ -72,6 +77,7 @@ public static class Installer
     public static void Uninstall()
     {
         TryDelete(StartMenuShortcut);
+        TryDelete(ImporterShortcut);
         TryDelete(DesktopShortcut);
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch { }
 
@@ -128,7 +134,8 @@ public static class Installer
         key.SetValue("EstimatedSize", (int)(new FileInfo(InstalledExe).Length / 1024), RegistryValueKind.DWord);
     }
 
-    private static void CreateShortcut(string path)
+    private static void CreateShortcut(string path, string arguments = "",
+                                       string description = "Elo - acesso remoto por AnyDesk, RustDesk, TeamViewer e RDP")
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell indisponível.");
         dynamic shell = Activator.CreateInstance(shellType)!;
@@ -138,7 +145,8 @@ public static class Installer
             link.TargetPath = InstalledExe;
             link.WorkingDirectory = InstallDir;
             link.IconLocation = InstalledExe + ",0";
-            link.Description = "Elo - acesso remoto por AnyDesk, RustDesk, TeamViewer e RDP";
+            link.Arguments = arguments;
+            link.Description = description;
             link.Save();
             Marshal.FinalReleaseComObject(link);
         }

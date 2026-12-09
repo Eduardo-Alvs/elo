@@ -774,6 +774,33 @@ public partial class MainWindow : Window
         }
     }
 
+    // ───────────────────────── Importar do AnyDesk / RustDesk ─────────────────────────
+
+    private void ImportFromApps_Click(object sender, RoutedEventArgs e)
+    {
+        ListPopup.IsOpen = false;
+        var window = new ImporterWindow(new HostImportTarget(this), standalone: false) { Owner = this };
+        window.ShowDialog();
+    }
+
+    /// <summary>Importador aberto pelo menu: grava direto no histórico desta janela.</summary>
+    private sealed class HostImportTarget(MainWindow w) : IImportTarget
+    {
+        public IReadOnlyCollection<string> ExistingIds => w._history.Select(h => h.RemoteId).ToList();
+        public IReadOnlyList<string> Groups => w._settings.Groups;
+
+        public ImportSession.Summary Apply(IReadOnlyList<(LocalScan.Found Found, string Name, string? Group)> items)
+        {
+            var summary = ImportSession.Apply(w._history, w._settings.Groups, items);
+            w.SaveHistory();
+            w.TrySaveSettings();
+            w.RefreshHistoryView();
+            if (summary.Added > 0)
+                w.ShowToast($"{summary.Added} {(summary.Added == 1 ? "máquina importada" : "máquinas importadas")}.", icon: "\uE73E");
+            return summary;
+        }
+    }
+
     // ───────────────────────── Balão de edição ─────────────────────────
 
     private void OpenEditPopup(HistoryEntry h, UIElement target)
