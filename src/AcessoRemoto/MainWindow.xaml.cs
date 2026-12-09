@@ -60,6 +60,8 @@ public partial class MainWindow : Window
             if (!_settings.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) _settings.Groups.Add(g);
 
         DetectApps();
+        ApplyViewMode();
+        ApplySort();
         UpdateHistoryHeader();
         UpdateRecommendation();
 
@@ -149,6 +151,7 @@ public partial class MainWindow : Window
             _tried.Clear();
         _tried.Add(attempt.App);
         _lastAttempt = attempt;
+        if (_settings.SortMode != "recentes") _view.Refresh();
         ShowAttemptBanner(attempt, entry);
         if (attempt.App == RemoteApp.RDP && attempt.Password != null)
             ShowToast("No RDP, usuário e senha são digitados na janela do Windows.");
@@ -474,6 +477,7 @@ public partial class MainWindow : Window
 
     // ───────────────────────── Abas ─────────────────────────
 
+    /// <summary>Monta a lista de abas que abre ao clicar no título.</summary>
     private void RebuildTabs()
     {
         bool searching = SearchBox.Text.Trim().Length > 0;
@@ -484,49 +488,75 @@ public partial class MainWindow : Window
             int n = _history.Count(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase));
             TabsPanel.Children.Add(MakeTab(g, g, n, !searching && string.Equals(_activeGroup, g, StringComparison.OrdinalIgnoreCase)));
         }
-
-        var add = new Button
-        {
-            Style = (Style)FindResource("IconButton"),
-            Content = "\uE710",
-            FontSize = 12,
-            Margin = new Thickness(4, 0, 0, 4),
-            VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Nova aba (ex.: Padaria)",
-        };
-        System.Windows.Automation.AutomationProperties.SetName(add, "Nova aba");
-        add.Click += (_, _) => OpenTabPopup(add, rename: false);
-        TabsPanel.Children.Add(add);
     }
 
     private Button MakeTab(string? group, string label, int count, bool active)
     {
+        var icons = (FontFamily)FindResource("Icons");
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var icon = new TextBlock
+        {
+            Text = group == null ? "\uE81C" : "\uE8B7", FontFamily = icons, FontSize = 13, Width = 22,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)FindResource(active ? "AccentBrush" : "TextDimBrush"),
+        };
+        var text = new TextBlock
+        {
+            Text = label, Margin = new Thickness(8, 0, 10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center,
+        };
+        var right = new TextBlock
+        {
+            Text = active ? "\uE73E" : count.ToString(),
+            FontFamily = active ? icons : new FontFamily("Segoe UI"),
+            FontSize = active ? 12 : 12.5, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)FindResource(active ? "AccentBrush" : "TextFaintBrush"),
+        };
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(right, 2);
+        row.Children.Add(icon);
+        row.Children.Add(text);
+        row.Children.Add(right);
+
         var button = new Button
         {
-            Style = (Style)FindResource("TabItemButton"),
-            Tag = active ? "active" : null,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    new TextBlock { Text = group == null ? "\uE81C" : "\uE8B7", FontSize = 11,
-                                    FontFamily = (FontFamily)FindResource("Icons"), VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = label, Margin = new Thickness(7, 0, 0, 0), MaxWidth = 180,
-                                    TextTrimming = TextTrimming.CharacterEllipsis },
-                    new TextBlock { Text = count.ToString(), Margin = new Thickness(7, 0, 0, 0), FontWeight = FontWeights.Normal,
-                                    Foreground = (Brush)FindResource("TextFaintBrush") },
-                },
-            },
+            Style = (Style)FindResource("MenuItemButton"),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = row,
+            ToolTip = $"{count} {(count == 1 ? "acesso" : "acessos")}",
         };
         System.Windows.Automation.AutomationProperties.SetName(button, label);
         button.Click += (_, _) =>
         {
+            TabsPopup.IsOpen = false;
             _activeGroup = group;
             if (SearchBox.Text.Length > 0) SearchBox.Text = ""; // limpar a busca já atualiza a lista
             else RefreshHistoryView();
         };
         return button;
+    }
+
+    private void TabSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        RebuildTabs();
+        TabsPopup.PlacementTarget = TabSwitchButton;
+        TabsPopup.HorizontalOffset = -12;
+        TabsPopup.IsOpen = true;
+    }
+
+    private void TabsPopup_Opened(object? sender, EventArgs e) => TabChevron.Text = "\uE70E";
+    private void TabsPopup_Closed(object? sender, EventArgs e) => TabChevron.Text = "\uE70D";
+
+    private void NewTab_Click(object sender, RoutedEventArgs e) => OpenTabPopup(NewTabButton, rename: false);
+
+    private void NewTabFromList_Click(object sender, RoutedEventArgs e)
+    {
+        TabsPopup.IsOpen = false;
+        OpenTabPopup(TabSwitchButton, rename: false);
     }
 
     private void RefreshHistoryView()
@@ -635,7 +665,7 @@ public partial class MainWindow : Window
     private void ListMenu_Click(object sender, RoutedEventArgs e)
     {
         ListPopup.PlacementTarget = ListMenuButton;
-        ListPopup.HorizontalOffset = -(324 - ListMenuButton.ActualWidth) + 12;
+        ListPopup.HorizontalOffset = -(344 - ListMenuButton.ActualWidth) + 12;
         ListPopup.IsOpen = true;
     }
 
@@ -858,20 +888,12 @@ public partial class MainWindow : Window
 
     private void RowApp_Click(object sender, RoutedEventArgs e)
     {
-        if (EntryOf(sender) is { } h && AppOf(sender) is { } app)
-            Connect(new Attempt(h.RemoteId, h.Name, null, app));
+        if (EntryOf(sender) is { } h && AppOf(sender) is { } app) ConnectEntry(h, app);
     }
 
     private void RowCopy_Click(object sender, RoutedEventArgs e)
     {
-        if (EntryOf(sender) is not { } h) return;
-        try
-        {
-            Clipboard.SetText(h.RemoteId);
-            _dismissedClip = h.RemoteId;
-            ShowToast($"ID {h.DisplayId} copiado.", icon: "\uE8C8");
-        }
-        catch { ShowToast("Não foi possível copiar.", error: true); }
+        if (EntryOf(sender) is { } h) CopyEntry(h);
     }
 
     private void RowEdit_Click(object sender, RoutedEventArgs e)
@@ -881,7 +903,40 @@ public partial class MainWindow : Window
 
     private void RowDelete_Click(object sender, RoutedEventArgs e)
     {
+        if (EntryOf(sender) is { } h) DeleteEntry(h);
+    }
+
+    /// <summary>Menu ⋮ dos blocos: conectar, copiar, editar e remover.</summary>
+    private void RowMenu_Click(object sender, RoutedEventArgs e)
+    {
         if (EntryOf(sender) is not { } h) return;
+        var target = (FrameworkElement)sender;
+        var items = new List<MenuEntry>();
+        foreach (var app in h.IsAddress ? new[] { RemoteApp.RDP } : RemoteApps.ById)
+            items.Add(new MenuEntry($"Conectar com {app}", () => ConnectEntry(h, app), Checked: h.App == app,
+                                    IconKey: "IconMonitor", Color: BrushFor(app)));
+        items.Add(MenuEntry.Separator);
+        items.Add(new MenuEntry("Copiar ID", () => CopyEntry(h), IconKey: "IconCopy"));
+        items.Add(new MenuEntry("Editar nome e aba", () => OpenEditPopup(h, target), IconKey: "IconEdit"));
+        items.Add(new MenuEntry("Remover", () => DeleteEntry(h), IconKey: "IconDelete", Danger: true));
+        ShowMenu(target, h.DisplayName, items);
+    }
+
+    private void ConnectEntry(HistoryEntry h, RemoteApp app) => Connect(new Attempt(h.RemoteId, h.Name, null, app));
+
+    private void CopyEntry(HistoryEntry h)
+    {
+        try
+        {
+            Clipboard.SetText(h.RemoteId);
+            _dismissedClip = h.RemoteId;
+            ShowToast($"ID {h.DisplayId} copiado.", icon: "\uE8C8");
+        }
+        catch { ShowToast("Não foi possível copiar.", error: true); }
+    }
+
+    private void DeleteEntry(HistoryEntry h)
+    {
         _lastRemoved = (h, _history.IndexOf(h));
         _history.Remove(h);
         SaveHistory();
@@ -894,6 +949,150 @@ public partial class MainWindow : Window
             SaveHistory();
             UpdateRecommendation();
         });
+    }
+
+    // ───────────────────────── Organizar: exibição e ordem ─────────────────────────
+
+    private sealed record MenuEntry(string Text, Action? Action, bool Checked = false, string? IconKey = null,
+                                    Brush? Color = null, bool Danger = false, string? Hint = null)
+    {
+        public static readonly MenuEntry Separator = new("-", null);
+    }
+
+    private void ShowMenu(FrameworkElement target, string title, IEnumerable<MenuEntry> items)
+    {
+        MenuTitle.Text = title.ToUpperInvariant();
+        MenuPanel.Children.Clear();
+        foreach (var item in items)
+        {
+            if (item == MenuEntry.Separator)
+            {
+                MenuPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(6, 4, 6, 4),
+                                                    Background = (Brush)FindResource("LineBrush") });
+                continue;
+            }
+
+            var color = item.Danger ? (Brush)FindResource("DangerBrush")
+                      : item.Color ?? (Brush)FindResource(item.Checked ? "AccentBrush" : "TextDimBrush");
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (item.IconKey != null)
+                row.Children.Add(new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource(item.IconKey), Width = 15, Height = 15, Stretch = Stretch.Uniform,
+                    Fill = color, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                });
+            var label = new StackPanel { Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            label.Children.Add(new TextBlock
+            {
+                Text = item.Text, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontWeight = item.Checked ? FontWeights.SemiBold : FontWeights.Normal,
+                Foreground = item.Danger ? color : (Brush)FindResource("TextBrush"),
+            });
+            if (item.Hint != null)
+                label.Children.Add(new TextBlock { Text = item.Hint, FontSize = 11.5, Foreground = (Brush)FindResource("TextDimBrush") });
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
+            if (item.Checked)
+            {
+                var check = new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource("IconCheck"), Width = 13, Height = 13, Stretch = Stretch.Uniform,
+                    Fill = (Brush)FindResource("AccentBrush"), VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(check, 2);
+                row.Children.Add(check);
+            }
+
+            var button = new Button
+            {
+                Style = (Style)FindResource("MenuItemButton"),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = row,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, item.Text);
+            var action = item.Action;
+            button.Click += (_, _) => { MenuPopup.IsOpen = false; action?.Invoke(); };
+            MenuPanel.Children.Add(button);
+        }
+
+        MenuPopup.PlacementTarget = target;
+        MenuPopup.HorizontalOffset = -(288 - target.ActualWidth) + 12;
+        MenuPopup.IsOpen = true;
+    }
+
+    private void ViewMenu_Click(object sender, RoutedEventArgs e) => ShowMenu(ViewButton, "Exibição", new[]
+    {
+        new MenuEntry("Lista", () => SetViewMode("lista"), _settings.ViewMode == "lista", "IconList",
+                      Hint: "Detalhes e atalhos de cada app"),
+        new MenuEntry("Blocos grandes", () => SetViewMode("grandes"), _settings.ViewMode == "grandes", "IconGrid",
+                      Hint: "Cartões com a cor do aplicativo"),
+        new MenuEntry("Blocos pequenos", () => SetViewMode("pequenos"), _settings.ViewMode == "pequenos", "IconModule",
+                      Hint: "Mais máquinas na tela"),
+    });
+
+    private void SortMenu_Click(object sender, RoutedEventArgs e) => ShowMenu(SortButton, "Ordenar por", new[]
+    {
+        new MenuEntry("Mais recentes", () => SetSort("recentes"), _settings.SortMode == "recentes"),
+        new MenuEntry("Nome (A–Z)", () => SetSort("nome"), _settings.SortMode == "nome"),
+        new MenuEntry("Aplicativo", () => SetSort("app"), _settings.SortMode == "app"),
+        new MenuEntry("Mais acessados", () => SetSort("acessos"), _settings.SortMode == "acessos"),
+    });
+
+    private void SetViewMode(string mode)
+    {
+        _settings.ViewMode = mode;
+        TrySaveSettings();
+        ApplyViewMode();
+    }
+
+    private void SetSort(string mode)
+    {
+        _settings.SortMode = mode;
+        TrySaveSettings();
+        ApplySort();
+        UpdateHistoryHeader();
+    }
+
+    private void ApplyViewMode()
+    {
+        var (template, panel, container, icon) = _settings.ViewMode switch
+        {
+            "grandes" => ("HistoryTileLarge", "WrapItems", "HistoryTileContainer", "IconGrid"),
+            "pequenos" => ("HistoryTileSmall", "WrapItems", "HistoryTileContainer", "IconModule"),
+            _ => ("HistoryItem", "StackItems", "HistoryItemContainer", "IconList"),
+        };
+        HistoryList.ItemTemplate = (DataTemplate)FindResource(template);
+        HistoryList.ItemsPanel = (ItemsPanelTemplate)FindResource(panel);
+        HistoryList.ItemContainerStyle = (Style)FindResource(container);
+        ViewIcon.Data = (Geometry)FindResource(icon);
+    }
+
+    private void ApplySort()
+    {
+        using (_view.DeferRefresh())
+        {
+            _view.SortDescriptions.Clear();
+            switch (_settings.SortMode)
+            {
+                case "nome":
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.DisplayName), ListSortDirection.Ascending));
+                    break;
+                case "app":
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.App), ListSortDirection.Ascending));
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.DisplayName), ListSortDirection.Ascending));
+                    break;
+                case "acessos":
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.Count), ListSortDirection.Descending));
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.LastAccess), ListSortDirection.Descending));
+                    break;
+                default:
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.LastAccess), ListSortDirection.Descending));
+                    break;
+            }
+        }
     }
 
     // ───────────────────────── Executáveis ─────────────────────────

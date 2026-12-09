@@ -112,6 +112,12 @@ public sealed class AppSettings
     /// <summary>Abas personalizadas, na ordem em que aparecem.</summary>
     public List<string> Groups { get; set; } = new();
 
+    /// <summary>Exibição do histórico: lista, grandes (blocos grandes) ou pequenos (blocos pequenos).</summary>
+    public string ViewMode { get; set; } = "lista";
+
+    /// <summary>Ordem: recentes, nome, app ou acessos.</summary>
+    public string SortMode { get; set; } = "recentes";
+
     public string? GetPath(RemoteApp app) => app switch
     {
         RemoteApp.AnyDesk => AnyDeskPath,
