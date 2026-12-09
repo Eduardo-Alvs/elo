@@ -117,6 +117,31 @@
             </Setter>
         </Style>
 
+        <!-- Linha de cliente em "Todas as abas" -->
+        <Style x:Key="ClientRow" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="12" Background="{StaticResource Surface2Brush}"
+                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="14,11">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface3Brush}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#3A4362"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MenuItemButton" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
             <Setter Property="Padding" Value="10,9"/>
@@ -713,6 +738,12 @@
                                  ItemContainerStyle="{StaticResource HistoryItemContainer}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VirtualizingPanel.ScrollUnit="Pixel"/>
+
+                        <!-- Todas as abas: lista de clientes -->
+                        <ScrollViewer x:Name="ClientsView" Grid.Row="2" Visibility="Collapsed"
+                                      VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                            <StackPanel x:Name="ClientsPanel"/>
+                        </ScrollViewer>
 
                         <StackPanel x:Name="EmptyState" Grid.Row="2" VerticalAlignment="Center"
                                     HorizontalAlignment="Center" Margin="0,0,0,40">

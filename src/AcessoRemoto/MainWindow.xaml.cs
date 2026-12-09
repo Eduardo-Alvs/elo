@@ -33,6 +33,9 @@ public partial class MainWindow : Window
 
     // Abas: null = "Últimos acessos" (todos)
     private string? _activeGroup;
+
+    /// <summary>Aba "Todas as abas": lista dos clientes em vez das máquinas.</summary>
+    private bool _overview;
     private HistoryEntry? _editing;
     private string? _editGroup;
     private bool _tabRename;
@@ -58,6 +61,8 @@ public partial class MainWindow : Window
         // Garante que toda aba usada no histórico exista na lista de abas.
         foreach (var g in _history.Select(h => h.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
             if (!_settings.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) _settings.Groups.Add(g);
+
+        _overview = _settings.Groups.Count > 0;
 
         DetectApps();
         ApplyViewMode();
@@ -451,6 +456,15 @@ public partial class MainWindow : Window
                 ? "Nada encontrado em nenhuma aba"
                 : $"{visible.Count} {(visible.Count == 1 ? "encontrado" : "encontrados")} em todas as abas";
         }
+        else if (_overview)
+        {
+            int inTabs = _history.Count(h => h.Group != null);
+            HistoryTitle.Text = "Todas as abas";
+            HistoryCount.Text = _settings.Groups.Count == 0
+                ? "Nenhum cliente ainda"
+                : $"{_settings.Groups.Count} {(_settings.Groups.Count == 1 ? "cliente" : "clientes")}  ·  " +
+                  $"{inTabs} {(inTabs == 1 ? "máquina" : "máquinas")} em abas";
+        }
         else if (_activeGroup != null)
         {
             HistoryTitle.Text = _activeGroup;
@@ -464,8 +478,17 @@ public partial class MainWindow : Window
         TabMenuButton.Visibility = _activeGroup != null && !searching ? Visibility.Visible : Visibility.Collapsed;
         HistoryList.Tag = _activeGroup != null && !searching ? "group" : null;
 
-        EmptyState.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        (EmptyTitle.Text, EmptyText.Text) = searching
+        bool overview = _overview && !searching;
+        HistoryList.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
+        ClientsView.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
+        ViewButton.Visibility = SortButton.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
+        if (overview) BuildClients();
+
+        EmptyState.Visibility = (overview ? _settings.Groups.Count == 0 : visible.Count == 0)
+            ? Visibility.Visible : Visibility.Collapsed;
+        (EmptyTitle.Text, EmptyText.Text) = overview
+            ? ("Nenhum cliente ainda", "Crie uma aba para cada cliente no + ao lado do título, ou use o Importador.")
+            : searching
             ? ("Nada encontrado", "Nenhum acesso de nenhuma aba corresponde à busca.")
             : _activeGroup != null
                 ? ("Nenhuma máquina aqui ainda",
@@ -482,15 +505,124 @@ public partial class MainWindow : Window
     {
         bool searching = SearchBox.Text.Trim().Length > 0;
         TabsPanel.Children.Clear();
-        TabsPanel.Children.Add(MakeTab(null, "Histórico de conexões", _history.Count, !searching && _activeGroup == null));
+        TabsPanel.Children.Add(MakeTab(null, "Todas as abas", _settings.Groups.Count, !searching && _overview, overview: true));
+        TabsPanel.Children.Add(MakeTab(null, "Histórico de conexões", _history.Count, !searching && !_overview && _activeGroup == null));
         foreach (var g in _settings.Groups)
         {
             int n = _history.Count(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase));
-            TabsPanel.Children.Add(MakeTab(g, g, n, !searching && string.Equals(_activeGroup, g, StringComparison.OrdinalIgnoreCase)));
+            TabsPanel.Children.Add(MakeTab(g, g, n, !searching && !_overview && string.Equals(_activeGroup, g, StringComparison.OrdinalIgnoreCase)));
         }
     }
 
-    private Button MakeTab(string? group, string label, int count, bool active)
+    // ───────────────────────── Todas as abas ─────────────────────────
+
+    private static readonly Color[] ClientColors =
+    {
+        Color.FromRgb(0x7C, 0x8C, 0xFF), Color.FromRgb(0x34, 0xD3, 0x99), Color.FromRgb(0xF5, 0xB8, 0x5C),
+        Color.FromRgb(0xF8, 0x71, 0x71), Color.FromRgb(0x22, 0xB8, 0xF0), Color.FromRgb(0xA0, 0x7C, 0xFF),
+        Color.FromRgb(0xF4, 0x72, 0xB6),
+    };
+
+    /// <summary>Lista os clientes (abas) com quantas máquinas têm, último acesso e apps usados.</summary>
+    private void BuildClients()
+    {
+        ClientsPanel.Children.Clear();
+        foreach (var g in _settings.Groups.OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var items = _history.Where(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase)).ToList();
+            var last = items.Where(h => h.LastAccess != default).Select(h => (DateTime?)h.LastAccess).Max();
+            var detail = items.Count == 0
+                ? "Nenhuma máquina ainda"
+                : $"{items.Count} {(items.Count == 1 ? "máquina" : "máquinas")}" +
+                  (last is { } d ? $"  ·  último acesso {IdFormat.Relative(d)}" : "");
+
+            var color = ClientColors[Math.Abs(g.ToUpperInvariant().Sum(c => c)) % ClientColors.Length];
+            var avatar = new Border
+            {
+                Width = 40, Height = 40, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(0x2E, color.R, color.G, color.B)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, color.R, color.G, color.B)), BorderThickness = new Thickness(1),
+                Child = new TextBlock
+                {
+                    Text = Initials(g), FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(color),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+
+            var text = new StackPanel { Margin = new Thickness(14, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = g, FontSize = 14.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock
+            {
+                Text = detail, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)FindResource("TextDimBrush"),
+            });
+
+            var logos = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var app in RemoteApps.All.Where(a => items.Any(h => h.App == a)))
+                logos.Children.Add(new Controls.AppLogo
+                {
+                    App = app, Width = 20, Height = 20, CornerRadius = new CornerRadius(5), Margin = new Thickness(4, 0, 0, 0),
+                    ToolTip = $"{items.Count(h => h.App == app)} no {app}",
+                });
+
+            var chevron = new TextBlock
+            {
+                Text = "\uE76C", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Margin = new Thickness(14, 0, 2, 0),
+                VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("TextFaintBrush"),
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(text, 1); Grid.SetColumn(logos, 2); Grid.SetColumn(chevron, 3);
+            grid.Children.Add(avatar); grid.Children.Add(text); grid.Children.Add(logos); grid.Children.Add(chevron);
+
+            var row = new Button { Style = (Style)FindResource("ClientRow"), Content = grid, ToolTip = $"Abrir {g}" };
+            System.Windows.Automation.AutomationProperties.SetName(row, g);
+            var group = g;
+            row.Click += (_, _) => OpenGroup(group);
+            ClientsPanel.Children.Add(row);
+        }
+
+        if (_settings.Groups.Count == 0) return;
+        var add = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 2, 0, 2) };
+        add.Children.Add(new TextBlock
+        {
+            Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)FindResource("AccentBrush"),
+        });
+        add.Children.Add(new TextBlock
+        {
+            Text = "Novo cliente", Margin = new Thickness(12, 0, 0, 0), FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("AccentBrush"),
+        });
+        var addButton = new Button { Style = (Style)FindResource("ClientRow"), Content = add };
+        System.Windows.Automation.AutomationProperties.SetName(addButton, "Novo cliente");
+        addButton.Click += (_, _) => OpenTabPopup(addButton, rename: false);
+        ClientsPanel.Children.Add(addButton);
+    }
+
+    private static string Initials(string name)
+    {
+        var words = name.Split(new[] { ' ', '-', '_', '.' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Where(w => char.IsLetterOrDigit(w[0])).ToList();
+        if (words.Count == 0) return "?";
+        return words.Count == 1
+            ? words[0][..Math.Min(2, words[0].Length)].ToUpperInvariant()
+            : $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[1][0])}";
+    }
+
+    private void OpenGroup(string? group)
+    {
+        _overview = false;
+        _activeGroup = group;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        else RefreshHistoryView();
+    }
+
+    private Button MakeTab(string? group, string label, int count, bool active, bool overview = false)
     {
         var icons = (FontFamily)FindResource("Icons");
         var row = new Grid();
@@ -500,7 +632,7 @@ public partial class MainWindow : Window
 
         var icon = new TextBlock
         {
-            Text = group == null ? "\uE81C" : "\uE8B7", FontFamily = icons, FontSize = 13, Width = 22,
+            Text = overview ? "\uE8A9" : group == null ? "\uE81C" : "\uE8B7", FontFamily = icons, FontSize = 13, Width = 22,
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = (Brush)FindResource(active ? "AccentBrush" : "TextDimBrush"),
         };
@@ -527,12 +659,13 @@ public partial class MainWindow : Window
             Style = (Style)FindResource("MenuItemButton"),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = row,
-            ToolTip = $"{count} {(count == 1 ? "acesso" : "acessos")}",
+            ToolTip = overview ? $"{count} {(count == 1 ? "cliente" : "clientes")}" : $"{count} {(count == 1 ? "acesso" : "acessos")}",
         };
         System.Windows.Automation.AutomationProperties.SetName(button, label);
         button.Click += (_, _) =>
         {
             TabsPopup.IsOpen = false;
+            _overview = overview;
             _activeGroup = group;
             if (SearchBox.Text.Length > 0) SearchBox.Text = ""; // limpar a busca já atualiza a lista
             else RefreshHistoryView();
@@ -613,6 +746,7 @@ public partial class MainWindow : Window
         if (!_tabRename)
         {
             _activeGroup = EnsureGroup(name);
+            _overview = false;
         }
         else if (_activeGroup != null && name != _activeGroup)
         {
@@ -643,6 +777,7 @@ public partial class MainWindow : Window
         foreach (var h in moved) h.Group = null;
         if (index >= 0) _settings.Groups.RemoveAt(index);
         _activeGroup = null;
+        _overview = _settings.Groups.Count > 0;
         TrySaveSettings();
         SaveHistory();
         TabPopup.IsOpen = false;
@@ -654,6 +789,7 @@ public partial class MainWindow : Window
                 _settings.Groups.Insert(Math.Clamp(index, 0, _settings.Groups.Count), group);
                 foreach (var h in moved) h.Group = group;
                 _activeGroup = group;
+                _overview = false;
                 TrySaveSettings();
                 SaveHistory();
                 RefreshHistoryView();

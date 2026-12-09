@@ -218,6 +218,22 @@
     </Style>
 
     <!-- Linhas e blocos do histórico -->
+    <!-- Linha de cliente em "Todas as abas" -->
+    <Style Selector="Button.client">
+        <Setter Property="Background" Value="{StaticResource Surface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="14,11"/>
+        <Setter Property="Margin" Value="0,0,0,8"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.client:pointerover /template/ Border#bd">
+        <Setter Property="Background" Value="{StaticResource Surface3Brush}"/>
+        <Setter Property="BorderBrush" Value="#3A4362"/>
+    </Style>
+
     <Style Selector="Border.row">
         <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>

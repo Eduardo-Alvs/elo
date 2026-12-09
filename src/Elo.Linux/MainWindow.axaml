@@ -363,8 +363,14 @@
                         </StackPanel>
                     </Grid>
 
-                    <ScrollViewer Grid.Row="2" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="HistoryScroll" Grid.Row="2" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="HistoryList"/>
+                    </ScrollViewer>
+
+                    <!-- Todas as abas: lista de clientes -->
+                    <ScrollViewer x:Name="ClientsView" Grid.Row="2" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto"
+                                  IsVisible="False">
+                        <StackPanel x:Name="ClientsPanel"/>
                     </ScrollViewer>
 
                     <StackPanel x:Name="EmptyState" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
