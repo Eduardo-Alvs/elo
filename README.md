@@ -94,6 +94,49 @@ chmod +x Elo-Linux-x64.AppImage && ./Elo-Linux-x64.AppImage
 - **RDP:** usa o **Remmina** (`sudo apt install remmina`) ou o FreeRDP, se estiver instalado.
 - Os dados ficam em `~/.config/elo/`. A lista exportada no Windows pode ser importada no Linux, e vice-versa.
 
+## 🔄 Importador: traga o que já está no AnyDesk e no RustDesk
+
+Já conectou em dezenas de clientes antes de usar o Elo? O **Importador** procura neste computador as máquinas
+em que você já entrou pelo **AnyDesk** e pelo **RustDesk** e coloca todas no Elo de uma vez.
+
+| Arquitetura | Windows | Linux |
+|---|---|---|
+| **x86-64** (64 bits) | [Elo-Importador-x64.exe](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Importador-x64.exe) | [Elo-Importador-Linux-x64.AppImage](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Importador-Linux-x64.AppImage) |
+| **ARM64** | [Elo-Importador-arm64.exe](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Importador-arm64.exe) | [Elo-Importador-Linux-arm64.AppImage](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Importador-Linux-arm64.AppImage) |
+| **x86-32** (32 bits) | [Elo-Importador-x86.exe](https://github.com/Eduardo-Alvs/elo/releases/latest/download/Elo-Importador-x86.exe) | |
+
+Não precisa baixar se o Elo já estiver instalado. Ele também abre por estes caminhos:
+- **Pelo Elo:** botão **⇅** → *Importar do AnyDesk e RustDesk*.
+- **Windows:** atalho **Elo Importador** no Menu Iniciar.
+- **Linux:** atalho **Elo Importador** no menu de aplicativos (pacote `.deb`) ou o comando `elo --importar`.
+
+<div align="center">
+<img src="docs/importador.png" alt="Importador perguntando se a importação é tudo de uma vez ou por cliente" width="760">
+</div>
+
+**Como funciona:**
+1. **Procurar:** mostra quantas máquinas achou em cada aplicativo e quantas já estão no Elo. Essas ficam de fora, a não ser que você peça para incluir.
+2. **Como importar:**
+   - **Tudo de uma vez:** todas vão para a aba **Organizar** (o nome pode ser trocado). Depois, no Elo, você renomeia e move cada máquina para a aba do cliente.
+   - **Por cliente:** você separa na hora. Marque as máquinas, escreva o cliente e clique em *Definir cliente*. Cada cliente vira uma aba. Os nomes das máquinas também podem ser editados na lista, e as que ficarem sem cliente podem ir para *Organizar*.
+3. **Concluído:** mostra quantas máquinas entraram em cada aba.
+
+<div align="center">
+<img src="docs/importador-clientes.png" alt="Importador separando as máquinas por cliente" width="760">
+</div>
+
+**De onde vêm os dados:**
+
+| | Windows | Linux | O que traz |
+|---|---|---|---|
+| **RustDesk** | `%APPDATA%\RustDesk\config\peers` | `~/.config/rustdesk/peers` (e Flatpak) | ID, apelido ou nome do computador, sistema e data do último acesso |
+| **AnyDesk** | `%APPDATA%\AnyDesk\user.conf` | `~/.anydesk/user.conf` | ID e, quando há, a data do último acesso (do log do AnyDesk) |
+
+- **Só lê.** Nada é alterado no AnyDesk nem no RustDesk, e **nenhuma senha é copiada**.
+- **O AnyDesk guarda só os IDs**, sem o nome das máquinas. Dê os nomes no modo *Por cliente* ou depois, no Elo.
+- **Máquinas que já estão no Elo não são duplicadas.** Se você incluí-las, elas só ganham o nome (se não tinham), a aba e a data mais recente.
+- **Se o Elo estiver aberto,** o Importador pede para fechá-lo antes de gravar, para não perder nada.
+
 ## 💡 O problema
 
 O suporte remoto do dia a dia usa **AnyDesk**, **RustDesk** e **TeamViewer**, e o cliente quase nunca diz qual deles está mandando.
@@ -112,6 +155,7 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | ↕️ **Ordenar** | Por mais recentes, nome, aplicativo ou mais acessados. A escolha fica salva. |
 | 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo ou aba, e veja de que aba vem cada resultado. |
 | ✏️ **Edição rápida** | O botão ✎ (ou o ⋮ nos blocos) abre um balão para renomear o acesso e trocar a aba, sem sair da lista. |
+| 🔄 **Importador** | Traz as máquinas já acessadas pelo AnyDesk e pelo RustDesk neste computador, tudo numa aba *Organizar* ou separadas por cliente ([veja acima](#-importador-traga-o-que-já-está-no-anydesk-e-no-rustdesk)). |
 | 📥 **Importar lista** | Traga dezenas de acessos de uma planilha `.csv` de uma vez (veja abaixo). |
 | 🖧 **Detecta IP para RDP** | Colou `192.168.0.10` ou `servidor.empresa.local`? O RDP é recomendado automaticamente. |
 | 📋 **Detecta ID copiado** | Se houver um ID na área de transferência, ele é sugerido assim que o app abre. |
@@ -173,6 +217,7 @@ Opções de linha de comando:
 | `--data <pasta>` | Usa outra pasta de dados (ex.: levar o histórico num pendrive junto do EXE portátil) |
 | `--no-activate` | Abre sem tomar o foco do teclado (ex.: iniciar junto com o Windows) |
 | `--install` | Abre o assistente de instalação (o mesmo do `Elo-Setup-*.exe`) |
+| `--importar` | Abre o Importador (o mesmo do `Elo-Importador-*.exe`) |
 | `--uninstall` | Remove o Elo, os atalhos e o registro. O histórico é mantido |
 
 ## 🧑‍💻 Compilando a partir do código
@@ -180,28 +225,29 @@ Opções de linha de comando:
 Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-# Gera em dist\ o instalador e o executável portátil para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.4.0
+# Gera em dist\ o instalador, o executável portátil e o Importador para x64, x86 e ARM64
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.5.0
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 
 # Linux: compila no Windows e empacota no WSL (AppImage, .deb e .tar.gz para x64 e ARM64)
-powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.4.0
+powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.5.0
 ```
 
 ```text
 ├── src/AcessoRemoto/        App WPF (.NET 8)
 │   ├── Models/              Acessos, abas e configurações
-│   ├── Services/            Apps remotos, instalação, armazenamento, CSV e formatação de ID/IP
+│   ├── Services/            Apps remotos, instalação, armazenamento, CSV, Importador e formatação de ID/IP
 │   ├── App.xaml             Tema escuro e estilos
 │   ├── MainWindow.xaml      Interface principal
-│   └── SetupWindow.xaml     Assistente de instalação
+│   ├── SetupWindow.xaml     Assistente de instalação
+│   └── ImporterWindow.xaml  Importador do AnyDesk e do RustDesk
 ├── src/Elo.Linux/           App Linux (Avalonia), reaproveita modelos, CSV e armazenamento do app Windows
 ├── packaging/linux/         Atalho .desktop, ícone e script dos pacotes Linux
 ├── docs/                    Logo, capturas de tela e modelo de planilha
-├── build.ps1                Build Windows (instalador e portátil)
-└── build-linux.ps1          Build Linux (AppImage, .deb, .tar.gz)
+├── build.ps1                Build Windows (instalador, portátil e Importador)
+└── build-linux.ps1          Build Linux (AppImage, .deb, .tar.gz e Importador)
 ```
 
 ---
