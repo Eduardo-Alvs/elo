@@ -7,8 +7,20 @@ namespace AcessoRemoto.Services;
 
 public static class Storage
 {
-    public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AcessoRemoto");
+    /// <summary>
+    /// %APPDATA%\AcessoRemoto (nome mantido para preservar o histórico de versões anteriores),
+    /// ou a pasta indicada com --data &lt;pasta&gt; (ex.: para levar o histórico num pendrive).
+    /// </summary>
+    public static readonly string Folder = ResolveFolder();
+
+    private static string ResolveFolder()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.FindIndex(args, a => a.Equals("--data", StringComparison.OrdinalIgnoreCase));
+        if (i >= 0 && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]))
+            return Path.GetFullPath(args[i + 1]);
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AcessoRemoto");
+    }
 
     private static string HistoryFile => Path.Combine(Folder, "historico.json");
     private static string SettingsFile => Path.Combine(Folder, "config.json");

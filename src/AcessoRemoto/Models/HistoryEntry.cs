@@ -28,6 +28,7 @@ public sealed class HistoryEntry : INotifyPropertyChanged
     private DateTime _lastAccess;
     private int _count;
     private bool _confirmed;
+    private string? _group;
 
     public string RemoteId
     {
@@ -70,10 +71,18 @@ public sealed class HistoryEntry : INotifyPropertyChanged
         set { _confirmed = value; Notify(); }
     }
 
+    /// <summary>Aba personalizada (cliente) em que o acesso está; null = só em "Últimos acessos".</summary>
+    public string? Group
+    {
+        get => _group;
+        set { _group = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); Notify(); Notify(nameof(HasGroup)); }
+    }
+
+    [JsonIgnore] public bool HasGroup => _group != null;
     [JsonIgnore] public string DisplayId => IdFormat.Pretty(RemoteId);
     [JsonIgnore] public string DisplayName => string.IsNullOrWhiteSpace(Name) ? "Cliente sem nome" : Name;
-    [JsonIgnore] public string When => IdFormat.Relative(LastAccess);
-    [JsonIgnore] public string CountText => Count == 1 ? "1 acesso" : $"{Count} acessos";
+    [JsonIgnore] public string When => LastAccess == default ? "importado" : IdFormat.Relative(LastAccess);
+    [JsonIgnore] public string CountText => Count switch { 0 => "sem acessos", 1 => "1 acesso", _ => $"{Count} acessos" };
     [JsonIgnore] public string AppName => App.ToString();
     [JsonIgnore] public bool IsAddress => IdFormat.IsAddress(RemoteId);
     [JsonIgnore] public bool IsIdentifier => !IsAddress;
@@ -99,6 +108,9 @@ public sealed class AppSettings
     public string? AnyDeskPath { get; set; }
     public string? RustDeskPath { get; set; }
     public string? TeamViewerPath { get; set; }
+
+    /// <summary>Abas personalizadas, na ordem em que aparecem.</summary>
+    public List<string> Groups { get; set; } = new();
 
     public string? GetPath(RemoteApp app) => app switch
     {
