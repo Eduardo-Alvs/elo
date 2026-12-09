@@ -112,6 +112,9 @@ public sealed class AppSettings
     /// <summary>Abas personalizadas, na ordem em que aparecem.</summary>
     public List<string> Groups { get; set; } = new();
 
+    /// <summary>Aparência das abas (cor, texto, imagem), pelo nome da aba.</summary>
+    public Dictionary<string, AcessoRemoto.Services.GroupLook> GroupLooks { get; set; } = new();
+
     /// <summary>Exibição do histórico: lista, grandes (blocos grandes) ou pequenos (blocos pequenos).</summary>
     public string ViewMode { get; set; } = "lista";
 

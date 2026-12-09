@@ -79,6 +79,8 @@ public partial class MainWindow : Window
 
     public void FillIdForCapture(string id) => FillForm(IdFormat.Normalize(id), keepName: false);
 
+    public void OpenTabForCapture(string group) => OpenGroup(group);
+
     // ───────────────────────── Conexão ─────────────────────────
 
     private void AppButton_Click(object? sender, RoutedEventArgs e)
@@ -495,6 +497,7 @@ public partial class MainWindow : Window
         else if (_activeGroup != null)
         {
             HistoryTitle.Text = _activeGroup;
+            TitleAvatar.Content = GroupAvatar(_activeGroup, 30);
             HistoryCount.Text = _visible.Count == 0 ? "Nenhuma máquina nesta aba" : Summary(_visible, "máquina", "máquinas");
         }
         else
@@ -503,6 +506,7 @@ public partial class MainWindow : Window
             HistoryCount.Text = _history.Count == 0 ? "Nenhum cliente salvo" : Summary(_history, "acesso", "acessos");
         }
         TabMenuButton.IsVisible = _activeGroup != null && !searching;
+        TitleAvatar.IsVisible = _activeGroup != null && !searching && !_overview;
         HistoryList.Classes.Set("ingroup", _activeGroup != null && !searching);
 
         bool overview = _overview && !searching;
@@ -571,13 +575,6 @@ public partial class MainWindow : Window
         else if (e.InitialPressMouseButton == MouseButton.XButton2) { e.Handled = true; GoTo(_nav.Forward()); }
     }
 
-    private static readonly Color[] ClientColors =
-    {
-        Color.FromRgb(0x7C, 0x8C, 0xFF), Color.FromRgb(0x34, 0xD3, 0x99), Color.FromRgb(0xF5, 0xB8, 0x5C),
-        Color.FromRgb(0xF8, 0x71, 0x71), Color.FromRgb(0x22, 0xB8, 0xF0), Color.FromRgb(0xA0, 0x7C, 0xFF),
-        Color.FromRgb(0xF4, 0x72, 0xB6),
-    };
-
     /// <summary>Lista os clientes (abas) com quantas máquinas têm, último acesso e apps usados.</summary>
     private void BuildClients()
     {
@@ -591,18 +588,7 @@ public partial class MainWindow : Window
                 : $"{items.Count} {(items.Count == 1 ? "máquina" : "máquinas")}" +
                   (last is { } d ? $"  ·  último acesso {IdFormat.Relative(d)}" : "");
 
-            var color = ClientColors[Math.Abs(g.ToUpperInvariant().Sum(c => c)) % ClientColors.Length];
-            var avatar = new Border
-            {
-                Width = 40, Height = 40, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(0x2E, color.R, color.G, color.B)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, color.R, color.G, color.B)), BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = Initials(g), FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(color),
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
+            var avatar = GroupAvatar(g, 40);
 
             var text = new StackPanel { Margin = new Thickness(14, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = g, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -648,14 +634,178 @@ public partial class MainWindow : Window
         ClientsPanel.Children.Add(addButton);
     }
 
-    private static string Initials(string name)
+    // ───────────────────────── Logo das abas ─────────────────────────
+
+    private Border GroupAvatar(string group, double size)
     {
-        var words = name.Split(new[] { ' ', '-', '_', '.' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Where(w => char.IsLetterOrDigit(w[0])).ToList();
-        if (words.Count == 0) return "?";
-        return words.Count == 1
-            ? words[0][..Math.Min(2, words[0].Length)].ToUpperInvariant()
-            : $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[1][0])}";
+        var look = GroupLooks.Get(_settings, group);
+        return BuildAvatar(group, look, size, GroupLooks.ImagePath(look));
+    }
+
+    /// <summary>Quadrado arredondado com a imagem da aba, ou as letras na cor da aba.</summary>
+    private static Border BuildAvatar(string group, GroupLook? look, double size, string? imageFile)
+    {
+        var color = Color.Parse(GroupLooks.ColorFor(group, look));
+        var radius = new CornerRadius(size * 0.28);
+        var box = new Border
+        {
+            Width = size, Height = size, CornerRadius = radius, VerticalAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(1), ClipToBounds = true,
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, color.R, color.G, color.B)),
+        };
+        if (imageFile != null && LoadImage(imageFile) is { } image)
+        {
+            box.Background = Brushes.White; // logos com fundo transparente continuam visíveis no tema escuro
+            box.Child = new Border
+            {
+                CornerRadius = new CornerRadius(Math.Max(0, size * 0.28 - 1)),
+                Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill },
+            };
+        }
+        else
+        {
+            box.Background = new SolidColorBrush(Color.FromArgb(0x2E, color.R, color.G, color.B));
+            box.Child = new TextBlock
+            {
+                Text = GroupLooks.SymbolFor(group, look), FontSize = Math.Round(size * 0.37, 1), FontWeight = FontWeight.SemiBold,
+                Foreground = new SolidColorBrush(color),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+        return box;
+    }
+
+    private static Avalonia.Media.Imaging.Bitmap? LoadImage(string path)
+    {
+        try { return new Avalonia.Media.Imaging.Bitmap(path); }
+        catch { return null; }
+    }
+
+    /// <summary>Copia a imagem escolhida para a pasta de dados, reduzida para 160 px.</summary>
+    private static string SaveLogo(string source)
+    {
+        using var full = new Avalonia.Media.Imaging.Bitmap(source);
+        double scale = Math.Min(1, 160.0 / Math.Max(full.PixelSize.Width, full.PixelSize.Height));
+        var size = new PixelSize(Math.Max(1, (int)Math.Round(full.PixelSize.Width * scale)),
+                                 Math.Max(1, (int)Math.Round(full.PixelSize.Height * scale)));
+        using var small = full.CreateScaledBitmap(size);
+        Directory.CreateDirectory(GroupLooks.LogoFolder);
+        var name = GroupLooks.NewImageName();
+        small.Save(System.IO.Path.Combine(GroupLooks.LogoFolder, name));
+        return name;
+    }
+
+    private GroupLook _editLook = new();
+    private string? _pendingImage;
+    private bool _loadingLook;
+
+    private void LoadLookEditor(string? group)
+    {
+        _loadingLook = true;
+        _editLook = (group != null ? GroupLooks.Get(_settings, group)?.Clone() : null) ?? new GroupLook();
+        _pendingImage = null;
+        LookSymbolBox.Text = _editLook.Symbol ?? "";
+        _loadingLook = false;
+        UpdateLookEditor();
+    }
+
+    private string? EditImageFile => _pendingImage ?? GroupLooks.ImagePath(_editLook);
+
+    private void UpdateLookEditor()
+    {
+        var name = (TabNameBox.Text ?? "").Trim();
+        if (name.Length == 0) name = "?";
+        LookPreview.Content = BuildAvatar(name, _editLook, 64, EditImageFile);
+        bool hasImage = EditImageFile != null;
+        LookImageText.Text = hasImage ? "Trocar imagem" : "Escolher imagem";
+        LookRemoveImageButton.IsVisible = hasImage;
+        LookSymbolBox.Watermark = $"Letras (ex.: {GroupLooks.Initials(name)})";
+        LookSymbolBox.IsEnabled = !hasImage;
+        LookSymbolBox.Opacity = hasImage ? 0.45 : 1;
+
+        LookColors.Children.Clear();
+        LookColors.Children.Add(ColorSwatch(null, GroupLooks.AutoColor(name), string.IsNullOrEmpty(_editLook.Color)));
+        foreach (var hex in GroupLooks.Palette)
+            LookColors.Children.Add(ColorSwatch(hex, hex, string.Equals(_editLook.Color, hex, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private Control ColorSwatch(string? value, string show, bool selected)
+    {
+        var c = Color.Parse(show);
+        var dot = new Border
+        {
+            Width = 20, Height = 20, CornerRadius = new CornerRadius(10),
+            Background = new SolidColorBrush(value == null ? Color.FromArgb(0x33, c.R, c.G, c.B) : c),
+            BorderBrush = new SolidColorBrush(c), BorderThickness = new Thickness(value == null ? 1.5 : 0),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (value == null)
+            dot.Child = new TextBlock
+            {
+                Text = "A", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(c),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+        var ring = new Border
+        {
+            Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Child = dot, Margin = new Thickness(0, 0, 3, 3),
+            BorderThickness = new Thickness(2), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand),
+            BorderBrush = selected ? Res("TextBrush") : Brushes.Transparent,
+        };
+        ToolTip.SetTip(ring, value == null ? "Cor automática (pelo nome)" : "Usar esta cor");
+        ring.Tapped += (_, _) => { _editLook.Color = value; UpdateLookEditor(); };
+        return ring;
+    }
+
+    private void TabName_Changed(object? sender, TextChangedEventArgs e)
+    {
+        if (TabPopup.IsOpen && !_loadingLook) UpdateLookEditor();
+    }
+
+    private void LookSymbol_Changed(object? sender, TextChangedEventArgs e)
+    {
+        if (_loadingLook) return;
+        _editLook.Symbol = GroupLooks.ClampSymbol(LookSymbolBox.Text ?? "");
+        UpdateLookEditor();
+    }
+
+    private async void LookImage_Click(object? sender, RoutedEventArgs e)
+    {
+        TabPopup.IsLightDismissEnabled = false; // o balão não fecha enquanto a janela de arquivos está aberta
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Escolher a logo da aba", AllowMultiple = false,
+                FileTypeFilter = new[] { new FilePickerFileType("Imagens") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif" } } },
+            });
+            if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+            if (LoadImage(path) == null) { ShowToast("Não foi possível abrir essa imagem.", error: true); return; }
+            _pendingImage = path;
+            UpdateLookEditor();
+        }
+        finally { TabPopup.IsLightDismissEnabled = true; }
+    }
+
+    private void LookRemoveImage_Click(object? sender, RoutedEventArgs e)
+    {
+        _pendingImage = null;
+        _editLook.Image = null;
+        UpdateLookEditor();
+    }
+
+    /// <summary>Grava a aparência editada na aba (já com o nome final).</summary>
+    private bool ApplyLook(string group)
+    {
+        var look = _editLook.Clone();
+        look.Symbol = string.IsNullOrWhiteSpace(look.Symbol) ? null : look.Symbol;
+        if (_pendingImage != null)
+        {
+            try { look.Image = SaveLogo(_pendingImage); }
+            catch (Exception ex) { ShowToast($"Não foi possível salvar a imagem: {ex.Message}", error: true); return false; }
+        }
+        GroupLooks.Set(_settings, group, look);
+        GroupLooks.CleanUnused(_settings);
+        return true;
     }
 
     private void OpenGroup(string? group)
@@ -669,12 +819,14 @@ public partial class MainWindow : Window
     private Button MakeTab(string? group, string label, int count, bool active, bool overview = false)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
-        row.Children.Add(new Path
-        {
-            Data = Geo(overview ? "IconGrid" : group == null ? "IconHistory" : "IconFolder"), Width = 14, Height = 14, Stretch = Stretch.Uniform,
-            Fill = Res(active ? "AccentBrush" : "TextDimBrush"), HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        row.Children.Add(group != null && !overview
+            ? GroupAvatar(group, 22)
+            : new Path
+            {
+                Data = Geo(overview ? "IconGrid" : "IconHistory"), Width = 14, Height = 14, Stretch = Stretch.Uniform,
+                Fill = Res(active ? "AccentBrush" : "TextDimBrush"), HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
         var text = new TextBlock
         {
             Text = label, Margin = new Thickness(8, 0, 10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
@@ -738,9 +890,11 @@ public partial class MainWindow : Window
         _tabRename = rename;
         TabPopupTitle.Text = rename ? "Editar aba" : "Nova aba";
         TabPopupHint.Text = rename
-            ? "Ao excluir, as máquinas continuam no Histórico de conexões."
+            ? "Mude o nome, a logo e a cor. Ao excluir, as máquinas continuam no Histórico."
             : "Agrupe as máquinas de um cliente, como \"Padaria\".";
+        _loadingLook = true;
         TabNameBox.Text = rename ? _activeGroup ?? "" : "";
+        LoadLookEditor(rename ? _activeGroup : null);
         TabDeleteButton.IsVisible = rename;
         TabPopup.PlacementTarget = target;
         TabPopup.HorizontalOffset = -12;
@@ -768,8 +922,11 @@ public partial class MainWindow : Window
 
         if (!_tabRename)
         {
-            _activeGroup = EnsureGroup(name);
+            var group = EnsureGroup(name);
+            if (!ApplyLook(group)) return;
+            _activeGroup = group;
             _overview = false;
+            TrySaveSettings();
         }
         else if (_activeGroup != null && name != _activeGroup)
         {
@@ -783,8 +940,15 @@ public partial class MainWindow : Window
                 h.Group = name;
             _activeGroup = name;
             _nav.Rename(old, name);
+            GroupLooks.Rename(_settings, old, name);
+            if (!ApplyLook(name)) return;
             TrySaveSettings();
             SaveHistory();
+        }
+        else if (_activeGroup != null)
+        {
+            if (!ApplyLook(_activeGroup)) return;
+            TrySaveSettings();
         }
 
         TabPopup.IsOpen = false;
@@ -798,6 +962,8 @@ public partial class MainWindow : Window
         int index = _settings.Groups.FindIndex(g => g.Equals(group, StringComparison.OrdinalIgnoreCase));
         var moved = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
 
+        var look = GroupLooks.Get(_settings, group);
+        GroupLooks.Set(_settings, group, null);
         foreach (var h in moved) h.Group = null;
         if (index >= 0) _settings.Groups.RemoveAt(index);
         _activeGroup = null;
@@ -811,6 +977,7 @@ public partial class MainWindow : Window
             actionText: "Desfazer", action: () =>
             {
                 _settings.Groups.Insert(Math.Clamp(index, 0, _settings.Groups.Count), group);
+                GroupLooks.Set(_settings, group, look);
                 foreach (var h in moved) h.Group = group;
                 _activeGroup = group;
                 _overview = false;

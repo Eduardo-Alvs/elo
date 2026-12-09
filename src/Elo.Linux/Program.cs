@@ -47,6 +47,7 @@ internal static class Program
         if (Arg("--view") is { } view) window.SetViewModeForCapture(view);
         window.Show();
         if (Arg("--demo-id") is { } id) window.FillIdForCapture(id);
+        if (Arg("--tab") is { } tab) window.OpenTabForCapture(tab);
         for (int n = 0; n < 5; n++)
         {
             Dispatcher.UIThread.RunJobs();

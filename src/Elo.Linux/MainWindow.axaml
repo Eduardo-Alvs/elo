@@ -312,38 +312,41 @@
                 <Grid RowDefinitions="Auto,14,*">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,0,12,0">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="2">
+                            <!-- Grid alinhado à esquerda: o título encolhe (…) e o + e o lápis continuam logo depois dele -->
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" HorizontalAlignment="Left">
                                 <Button x:Name="NavBackButton" Classes="f icon" Width="28" Height="30" Margin="-6,0,0,0"
                                         Click="NavBack_Click" IsEnabled="False" ToolTip.Tip="Voltar para a aba anterior (Alt+←)">
                                     <Path Data="{StaticResource IconChevronLeft}" Width="16" Height="16" Stretch="Uniform"
                                           Fill="{Binding $parent[Button].Foreground}"/>
                                 </Button>
-                                <Button x:Name="NavForwardButton" Classes="f icon" Width="28" Height="30" Margin="0,0,6,0"
+                                <Button x:Name="NavForwardButton" Grid.Column="1" Classes="f icon" Width="28" Height="30" Margin="0,0,6,0"
                                         Click="NavForward_Click" IsEnabled="False" ToolTip.Tip="Avançar (Alt+→)">
                                     <Path Data="{StaticResource IconChevronRight}" Width="16" Height="16" Stretch="Uniform"
                                           Fill="{Binding $parent[Button].Foreground}"/>
                                 </Button>
-                                <Button x:Name="TabSwitchButton" Classes="f title" Click="TabSwitch_Click"
-                                        ToolTip.Tip="Trocar de aba">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock x:Name="HistoryTitle" FontSize="22" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="330"/>
-                                        <Path x:Name="TabChevron" Data="{StaticResource IconChevronDown}" Width="14" Height="14"
-                                              Stretch="Uniform" Fill="{StaticResource TextDimBrush}" VerticalAlignment="Center"
-                                              Margin="0,3,0,0"/>
-                                    </StackPanel>
+                                <Button x:Name="TabSwitchButton" Grid.Column="2" Classes="f title" Click="TabSwitch_Click"
+                                        HorizontalAlignment="Left" ToolTip.Tip="Trocar de aba">
+                                    <DockPanel>
+                                        <ContentControl x:Name="TitleAvatar" DockPanel.Dock="Left" VerticalAlignment="Center"
+                                                        Margin="0,0,10,0" IsVisible="False"/>
+                                        <Path x:Name="TabChevron" DockPanel.Dock="Right" Data="{StaticResource IconChevronDown}"
+                                              Width="14" Height="14" Stretch="Uniform" Fill="{StaticResource TextDimBrush}"
+                                              VerticalAlignment="Center" Margin="8,3,0,0"/>
+                                        <TextBlock x:Name="HistoryTitle" FontSize="21" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
                                 </Button>
-                                <Button x:Name="NewTabButton" Classes="f icon" Width="30" Height="30" Click="NewTab_Click"
+                                <Button x:Name="NewTabButton" Grid.Column="3" Classes="f icon" Width="30" Height="30" Click="NewTab_Click"
                                         ToolTip.Tip="Nova aba" VerticalAlignment="Center">
                                     <Path Data="{StaticResource IconAdd}" Width="15" Height="15" Stretch="Uniform"
                                           Fill="{Binding $parent[Button].Foreground}"/>
                                 </Button>
-                                <Button x:Name="TabMenuButton" Classes="f icon" Width="30" Height="30" Click="TabMenu_Click"
-                                        ToolTip.Tip="Renomear ou excluir esta aba" IsVisible="False" VerticalAlignment="Center">
-                                    <Path Data="{StaticResource IconMoreHoriz}" Width="15" Height="15" Stretch="Uniform"
+                                <Button x:Name="TabMenuButton" Grid.Column="4" Classes="f icon" Width="30" Height="30" Click="TabMenu_Click"
+                                        ToolTip.Tip="Editar aba: nome, logo e cor" IsVisible="False" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconEdit}" Width="14" Height="14" Stretch="Uniform"
                                           Fill="{Binding $parent[Button].Foreground}"/>
                                 </Button>
-                            </StackPanel>
+                            </Grid>
                             <TextBlock x:Name="HistoryCount" FontSize="12.5" Margin="8,4,0,0" TextTrimming="CharacterEllipsis"
                                        Foreground="{StaticResource TextDimBrush}"/>
                         </StackPanel>
@@ -363,8 +366,8 @@
                                 <Path Data="{StaticResource IconImportExport}" Width="17" Height="17" Stretch="Uniform"
                                       Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
-                            <TextBox x:Name="SearchBox" Classes="input" Width="200" Height="38" Padding="8,0,10,0" FontSize="13"
-                                     Watermark="Buscar por nome ou ID" TextChanged="SearchBox_TextChanged">
+                            <TextBox x:Name="SearchBox" Classes="input" Width="165" Height="38" Padding="8,0,10,0" FontSize="13"
+                                     Watermark="Buscar nome ou ID" TextChanged="SearchBox_TextChanged">
                                 <TextBox.InnerLeftContent>
                                     <Path Data="{StaticResource IconSearch}" Width="14" Height="14" Stretch="Uniform"
                                           Margin="12,0,0,0" Fill="{StaticResource TextFaintBrush}"/>
@@ -473,13 +476,42 @@
 
         <Popup x:Name="TabPopup" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True"
                Opened="TabPopup_Opened" KeyDown="TabPopup_KeyDown">
-            <Border Classes="card" Width="320" Padding="18,16">
+            <Border Classes="card" Width="340" Padding="18,16">
                 <StackPanel>
                     <TextBlock x:Name="TabPopupTitle" FontSize="16" FontWeight="SemiBold"/>
                     <TextBlock x:Name="TabPopupHint" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"
                                Foreground="{StaticResource TextDimBrush}"/>
-                    <TextBox x:Name="TabNameBox" Classes="input" Watermark="Nome da aba"/>
-                    <Grid Margin="0,16,0,0" ColumnDefinitions="Auto,*,Auto">
+                    <TextBox x:Name="TabNameBox" Classes="input" Watermark="Nome da aba" TextChanged="TabName_Changed"/>
+
+                    <TextBlock Text="LOGO DA ABA" FontSize="12" FontWeight="SemiBold" Margin="2,16,0,8"
+                               Foreground="{StaticResource TextDimBrush}"/>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ContentControl x:Name="LookPreview" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="LookImageButton" Classes="f ghost" Padding="10,6" Click="LookImage_Click"
+                                        ToolTip.Tip="PNG, JPG, BMP ou GIF. A logo do cliente, por exemplo.">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Path Data="{StaticResource IconImage}" Width="13" Height="13" Stretch="Uniform"
+                                              Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LookImageText" Text="Escolher imagem"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="LookRemoveImageButton" Classes="f ghost" Padding="10,6"
+                                        Click="LookRemoveImage_Click" ToolTip.Tip="Tirar a imagem">
+                                    <Path Data="{StaticResource IconDelete}" Width="13" Height="13" Stretch="Uniform"
+                                          Fill="{StaticResource DangerBrush}"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBox x:Name="LookSymbolBox" Classes="input" Watermark="Letras (ex.: PC)" MaxLength="12"
+                                     TextChanged="LookSymbol_Changed"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="COR" FontSize="12" FontWeight="SemiBold" Margin="2,14,0,8"
+                               Foreground="{StaticResource TextDimBrush}"/>
+                    <WrapPanel x:Name="LookColors"/>
+
+                    <Grid Margin="0,18,0,0" ColumnDefinitions="Auto,*,Auto">
                         <Button x:Name="TabDeleteButton" Classes="f ghost danger" Content="Excluir aba" Click="TabDelete_Click"/>
                         <Button Grid.Column="2" Classes="f accent" Content="Salvar" Click="TabSave_Click"/>
                     </Grid>

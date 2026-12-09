@@ -682,30 +682,40 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal">
+                                <!-- Grid alinhado à esquerda: o título encolhe (…) e o + e o lápis continuam logo depois dele -->
+                                <Grid HorizontalAlignment="Left">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
                                     <Button x:Name="NavBackButton" Style="{StaticResource IconButton}" Content="&#xE76B;"
                                             FontSize="12" Width="28" Height="30" Margin="-6,2,0,0" Click="NavBack_Click"
                                             IsEnabled="False" Opacity="0.3" ToolTip="Voltar para a aba anterior (Alt+←)"/>
-                                    <Button x:Name="NavForwardButton" Style="{StaticResource IconButton}" Content="&#xE76C;"
+                                    <Button x:Name="NavForwardButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE76C;"
                                             FontSize="12" Width="28" Height="30" Margin="0,2,6,0" Click="NavForward_Click"
                                             IsEnabled="False" Opacity="0.3" ToolTip="Avançar (Alt+→)"/>
-                                    <Button x:Name="TabSwitchButton" Style="{StaticResource TitleButton}"
-                                            Click="TabSwitch_Click" ToolTip="Trocar de aba">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="HistoryTitle" Text="Histórico de conexões" FontSize="22"
-                                                       FontWeight="SemiBold" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock x:Name="TabChevron" Text="&#xE70D;" FontFamily="{StaticResource Icons}"
-                                                       FontSize="12" Margin="10,4,0,0" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource TextDimBrush}"/>
-                                        </StackPanel>
+                                    <Button x:Name="TabSwitchButton" Grid.Column="2" Style="{StaticResource TitleButton}"
+                                            HorizontalAlignment="Left" Click="TabSwitch_Click" ToolTip="Trocar de aba">
+                                        <DockPanel>
+                                            <ContentControl x:Name="TitleAvatar" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                                            VerticalAlignment="Center" Focusable="False" Visibility="Collapsed"/>
+                                            <TextBlock x:Name="TabChevron" DockPanel.Dock="Right" Text="&#xE70D;"
+                                                       FontFamily="{StaticResource Icons}" FontSize="12" Margin="10,4,0,0"
+                                                       VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}"/>
+                                            <TextBlock x:Name="HistoryTitle" Text="Histórico de conexões" FontSize="21"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
                                     </Button>
-                                    <Button x:Name="NewTabButton" Style="{StaticResource IconButton}" Content="&#xE710;"
+                                    <Button x:Name="NewTabButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE710;"
                                             FontSize="12" Margin="4,2,0,0" Click="NewTab_Click"
                                             ToolTip="Nova aba (ex.: Padaria)"/>
-                                    <Button x:Name="TabMenuButton" Style="{StaticResource IconButton}" Content="&#xE712;"
+                                    <Button x:Name="TabMenuButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE70F;"
                                             Margin="0,2,0,0" Visibility="Collapsed" Click="TabMenu_Click"
-                                            ToolTip="Renomear ou excluir esta aba"/>
-                                </StackPanel>
+                                            ToolTip="Editar aba: nome, logo e cor"/>
+                                </Grid>
                                 <TextBlock x:Name="HistoryCount" FontSize="12.5" Margin="8,2,0,0" TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource TextDimBrush}"/>
                             </StackPanel>
@@ -726,9 +736,9 @@
                                 <Path Data="{StaticResource IconImportExport}" Width="17" Height="17" Stretch="Uniform"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Button>
-                            <Grid Width="200">
+                            <Grid Width="165">
                                 <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Height="38" FontSize="13"
-                                         Padding="34,0,10,0" Tag="Buscar por nome ou ID"
+                                         Padding="34,0,10,0" Tag="Buscar nome ou ID"
                                          TextChanged="SearchBox_TextChanged"/>
                                 <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="12"
                                            Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
@@ -942,7 +952,7 @@
             <!-- Balão: nova aba / editar aba -->
             <Popup x:Name="TabPopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
                    PopupAnimation="Fade" Opened="TabPopup_Opened">
-                <Border Style="{StaticResource PopupCard}" Width="300">
+                <Border Style="{StaticResource PopupCard}" Width="330">
                     <StackPanel>
                         <TextBlock x:Name="TabPopupTitle" Text="Nova aba" FontSize="15" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextBrush}"/>
@@ -951,8 +961,40 @@
                                    Text="Agrupe as máquinas de um cliente, como &quot;Padaria&quot;."/>
                         <TextBlock Text="NOME DA ABA" Style="{StaticResource Label}"/>
                         <TextBox x:Name="TabNameBox" Style="{StaticResource Input}" Height="38" FontSize="13.5"
-                                 Tag="Ex.: Padaria Central" KeyDown="TabPopup_KeyDown"/>
-                        <Grid Margin="0,16,0,0">
+                                 Tag="Ex.: Padaria Central" KeyDown="TabPopup_KeyDown" TextChanged="TabName_Changed"/>
+
+                        <TextBlock Text="LOGO DA ABA" Style="{StaticResource Label}" Margin="2,16,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentControl x:Name="LookPreview" Focusable="False" VerticalAlignment="Top"/>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="LookImageButton" Style="{StaticResource GhostButton}" Padding="10,6"
+                                            Click="LookImage_Click" ToolTip="PNG, JPG, BMP ou GIF. A logo do cliente, por exemplo.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xEB9F;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                                       VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="LookImageText" Text="Escolher imagem" Margin="7,0,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="LookRemoveImageButton" Style="{StaticResource GhostButton}" Padding="10,6"
+                                            Margin="6,0,0,0" Click="LookRemoveImage_Click" ToolTip="Tirar a imagem">
+                                        <TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                                   Foreground="{StaticResource DangerBrush}"/>
+                                    </Button>
+                                </StackPanel>
+                                <TextBox x:Name="LookSymbolBox" Style="{StaticResource Input}" Height="34" FontSize="13"
+                                         Margin="0,8,0,0" Tag="Letras (ex.: PC)" MaxLength="12"
+                                         KeyDown="TabPopup_KeyDown" TextChanged="LookSymbol_Changed"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="COR" Style="{StaticResource Label}" Margin="2,14,0,8"/>
+                        <WrapPanel x:Name="LookColors"/>
+
+                        <Grid Margin="0,18,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
