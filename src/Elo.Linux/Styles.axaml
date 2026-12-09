@@ -74,7 +74,20 @@
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="Padding" Value="16,8"/>
     </Style>
-    <!-- O Fluent também tem uma classe "accent": não deixa ela pintar o fundo do texto. -->
+    <!-- O Fluent pinta o fundo do conteúdo dos botões (cinza ao desativar, passar o mouse ou clicar,
+         azul na classe "accent"). Nos botões do Elo o fundo é o da borda: o conteúdo fica sempre transparente. -->
+    <Style Selector="Button.f /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.f:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
     <Style Selector="Button.f.accent /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
