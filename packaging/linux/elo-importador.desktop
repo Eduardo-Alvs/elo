@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Elo Importador
+GenericName=Importar conexões remotas
+Comment=Traz para o Elo as máquinas já acessadas pelo AnyDesk e pelo RustDesk
+Exec=elo --importar
+Icon=elo
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=anydesk;rustdesk;importar;elo;
+StartupWMClass=elo

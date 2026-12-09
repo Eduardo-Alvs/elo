@@ -1,6 +1,7 @@
 #!/bin/sh
 # Empacota o Elo para Linux a partir dos binários publicados em dist/linux-<arch>/elo.
-# Gera em dist/: Elo-Linux-<arch>.deb, Elo-Linux-<arch>.AppImage e Elo-Linux-<arch>.tar.gz
+# Gera em dist/: Elo-Linux-<arch>.deb, Elo-Linux-<arch>.AppImage, Elo-Linux-<arch>.tar.gz
+# e Elo-Importador-Linux-<arch>.AppImage (o mesmo binário, aberto com --importar).
 # Uso (no Linux ou no WSL):  sh packaging/linux/package.sh <versão> [x64 arm64]
 set -eu
 VERSION="$1"; shift
@@ -28,7 +29,10 @@ for ARCH in $ARCHS; do
     mkdir -p "$D/DEBIAN" "$D/opt/elo" "$D/usr/bin" "$D/usr/share/applications" "$D/usr/share/icons/hicolor/256x256/apps"
     install -m 755 "$BIN" "$D/opt/elo/elo"
     ln -s /opt/elo/elo "$D/usr/bin/elo"
+    printf '#!/bin/sh\nexec /opt/elo/elo --importar "$@"\n' > "$D/usr/bin/elo-importador"
+    chmod 755 "$D/usr/bin/elo-importador"
     install -m 644 "$PKG/elo.desktop" "$D/usr/share/applications/elo.desktop"
+    install -m 644 "$PKG/elo-importador.desktop" "$D/usr/share/applications/elo-importador.desktop"
     install -m 644 "$PKG/elo.png" "$D/usr/share/icons/hicolor/256x256/apps/elo.png"
     SIZE=$(du -sk "$D" | cut -f1)
     cat > "$D/DEBIAN/control" <<CONTROL
@@ -54,16 +58,23 @@ CONTROL
     mkdir -p "$T"
     install -m 755 "$BIN" "$T/elo"
     cp "$PKG/elo.desktop" "$PKG/elo.png" "$T/"
+    printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/elo" --importar "$@"\n' > "$T/elo-importador"
+    chmod 755 "$T/elo-importador"
     tar -C "$WORK/tar-$ARCH" -czf "$DIST/Elo-Linux-$ARCH.tar.gz" elo
 
-    # ---------- AppImage ----------
+    # ---------- AppImage (Elo e Importador) ----------
+    make_appdir() { # $1 = pasta, $2 = arquivo .desktop, $3 = argumentos extras
+        mkdir -p "$1/usr/bin"
+        install -m 755 "$BIN" "$1/usr/bin/elo"
+        cp "$PKG/$2" "$1/$2"
+        cp "$PKG/elo.png" "$1/elo.png"
+        printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/elo" %s"$@"\n' "$3" > "$1/AppRun"
+        chmod +x "$1/AppRun"
+    }
     A="$WORK/Elo-$ARCH.AppDir"
-    mkdir -p "$A/usr/bin"
-    install -m 755 "$BIN" "$A/usr/bin/elo"
-    cp "$PKG/elo.desktop" "$A/elo.desktop"
-    cp "$PKG/elo.png" "$A/elo.png"
-    printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/elo" "$@"\n' > "$A/AppRun"
-    chmod +x "$A/AppRun"
+    I="$WORK/Elo-Importador-$ARCH.AppDir"
+    make_appdir "$A" elo.desktop ""
+    make_appdir "$I" elo-importador.desktop "--importar "
     if [ ! -x "$TOOLS/appimagetool/AppRun" ]; then
         curl -fsSL -o "$TOOLS/appimagetool.AppImage" \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
@@ -74,7 +85,8 @@ CONTROL
     [ -f "$RUNTIME" ] || curl -fsSL -o "$RUNTIME" \
         "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$AI_ARCH"
     ARCH=$AI_ARCH "$TOOLS/appimagetool/AppRun" --no-appstream --runtime-file "$RUNTIME" "$A" "$DIST/Elo-Linux-$ARCH.AppImage" >/dev/null 2>&1
-    chmod +x "$DIST/Elo-Linux-$ARCH.AppImage"
+    ARCH=$AI_ARCH "$TOOLS/appimagetool/AppRun" --no-appstream --runtime-file "$RUNTIME" "$I" "$DIST/Elo-Importador-Linux-$ARCH.AppImage" >/dev/null 2>&1
+    chmod +x "$DIST/Elo-Linux-$ARCH.AppImage" "$DIST/Elo-Importador-Linux-$ARCH.AppImage"
 done
 
-ls -la "$DIST"/Elo-Linux-*
+ls -la "$DIST"/Elo-Linux-* "$DIST"/Elo-Importador-Linux-*

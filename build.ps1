@@ -1,11 +1,12 @@
-﻿# Gera, para cada arquitetura do Windows, o instalador e a versÃ£o portÃ¡til em dist\:
-#   Elo-Setup-x64.exe    Elo-Portable-x64.exe
-#   Elo-Setup-x86.exe    Elo-Portable-x86.exe
-#   Elo-Setup-arm64.exe  Elo-Portable-arm64.exe
-# O instalador Ã© o prÃ³prio Elo.exe: com o nome "Elo-Setup-*" ele abre o assistente de instalaÃ§Ã£o.
-# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.3.0] [-Arch x64,x86,arm64]
+﻿# Gera, para cada arquitetura do Windows, em dist\:
+#   Elo-Setup-x64.exe    Elo-Portable-x64.exe    Elo-Importador-x64.exe
+#   Elo-Setup-x86.exe    Elo-Portable-x86.exe    Elo-Importador-x86.exe
+#   Elo-Setup-arm64.exe  Elo-Portable-arm64.exe  Elo-Importador-arm64.exe
+# Os três são o mesmo Elo.exe: o nome do arquivo decide o que abre
+# ("Elo-Setup-*" abre o instalador; "Elo-Importador-*" abre o Importador).
+# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.5.0] [-Arch x64,x86,arm64]
 param(
-    [string]$Version = "1.4.0",
+    [string]$Version = "1.5.0",
     [string[]]$Arch = @("x64", "x86", "arm64")
 )
 $ErrorActionPreference = "Stop"
@@ -24,6 +25,7 @@ foreach ($a in $Arch) {
 
     Copy-Item "$out\Elo.exe" "$dist\Elo-Setup-$a.exe" -Force
     Copy-Item "$out\Elo.exe" "$dist\Elo-Portable-$a.exe" -Force
+    Copy-Item "$out\Elo.exe" "$dist\Elo-Importador-$a.exe" -Force
 }
 
 Write-Host "`nPronto:" -ForegroundColor Green
