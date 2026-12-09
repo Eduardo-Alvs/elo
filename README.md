@@ -118,7 +118,7 @@ Não precisa baixar se o Elo já estiver instalado. Ele também abre por estes c
 1. **Procurar:** mostra quantas máquinas achou em cada aplicativo e quantas já estão no Elo. Essas ficam de fora, a não ser que você peça para incluir.
 2. **Como importar:**
    - **Tudo de uma vez:** todas vão para a aba **Organizar** (o nome pode ser trocado). Depois, no Elo, você renomeia e move cada máquina para a aba do cliente.
-   - **Por cliente:** você separa na hora. Marque as máquinas, escreva o cliente e clique em *Definir cliente*. Cada cliente vira uma aba. Os nomes das máquinas também podem ser editados na lista, e as que ficarem sem cliente podem ir para *Organizar*.
+   - **Por cliente:** você separa na hora. Use **+ Criar cliente** para criar os clientes antes (ex.: *Santa Maria*), marque as máquinas e clique no cliente, ou escreva o nome e clique em *Definir cliente*. Cada cliente vira uma aba. Os nomes das máquinas também podem ser editados na lista, e as que ficarem sem cliente podem ir para *Organizar*.
 3. **Concluído:** mostra quantas máquinas entraram em cada aba.
 
 <div align="center">
@@ -149,7 +149,8 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | 🔌 **Conexão em um clique** | Abre a sessão direto no AnyDesk, RustDesk, TeamViewer ou RDP. |
 | 🔁 **"Não era esse? Tenta o próximo"** | Depois de conectar, o app pergunta se funcionou. Se não, o mesmo ID vai para o próximo aplicativo instalado. |
 | 🧠 **Aprende qual app cada cliente usa** | Ao confirmar a conexão, o acesso fica marcado com ✓ e, da próxima vez, o app certo já aparece como **recomendado**. |
-| 🗂️ **Abas por cliente** | Clique no título (**Histórico de conexões ▾**) para trocar de aba e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
+| 🏢 **Todas as abas** | A aba inicial lista todos os seus clientes, com quantas máquinas cada um tem, o último acesso e os apps usados. Um clique abre o cliente. |
+| 🗂️ **Abas por cliente** | Clique no título (**Todas as abas ▾**) para trocar entre *Todas as abas*, *Histórico de conexões* e os clientes, e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
 | 🎨 **Logos oficiais** | Cada acesso mostra o logo do AnyDesk, RustDesk ou TeamViewer, lido do próprio programa instalado, e o RDP aparece com o logo do Windows. |
 | 🧱 **Lista ou blocos** | Veja os acessos em lista detalhada, blocos grandes (cartões com a cor do app) ou blocos pequenos. |
 | ↕️ **Ordenar** | Por mais recentes, nome, aplicativo ou mais acessados. A escolha fica salva. |

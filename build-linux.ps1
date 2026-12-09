@@ -3,7 +3,7 @@
 # Compila no Windows e empacota no WSL (precisa de uma distro com dpkg-deb e curl).
 # Uso:  powershell -ExecutionPolicy Bypass -File build-linux.ps1 [-Version 1.4.0] [-Arch x64,arm64]
 param(
-    [string]$Version = "1.5.0",
+    [string]$Version = "1.5.1",
     [string[]]$Arch = @("x64", "arm64")
 )
 $ErrorActionPreference = "Stop"
