@@ -5,7 +5,7 @@
 # O instalador Ã© o prÃ³prio Elo.exe: com o nome "Elo-Setup-*" ele abre o assistente de instalaÃ§Ã£o.
 # Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.3.0] [-Arch x64,x86,arm64]
 param(
-    [string]$Version = "1.3.1",
+    [string]$Version = "1.4.0",
     [string[]]$Arch = @("x64", "x86", "arm64")
 )
 $ErrorActionPreference = "Stop"

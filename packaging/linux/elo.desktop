@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Elo
+GenericName=Acesso remoto
+Comment=Conecte por AnyDesk, RustDesk, TeamViewer ou RDP e tente o próximo se não for
+Exec=elo %U
+Icon=elo
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=anydesk;rustdesk;teamviewer;rdp;remoto;suporte;
+StartupWMClass=elo
