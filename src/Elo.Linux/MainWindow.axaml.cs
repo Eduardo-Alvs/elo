@@ -1,0 +1,1159 @@
+using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Shapes;
+using Path = Avalonia.Controls.Shapes.Path;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using AcessoRemoto.Controls;
+using AcessoRemoto.Models;
+using AcessoRemoto.Services;
+
+namespace AcessoRemoto;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<HistoryEntry> _history;
+    private readonly ObservableCollection<HistoryEntry> _visible = new();
+    private readonly AppSettings _settings;
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+    private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+
+    private RemoteApp _recommended = RemoteApp.AnyDesk;
+    private Attempt? _lastAttempt;
+    private readonly HashSet<RemoteApp> _tried = new();
+    private (HistoryEntry Entry, int Index)? _lastRemoved;
+    private Action? _toastAction;
+    private string? _dismissedClip;
+    private string? _autoName;
+
+    private string? _activeGroup;
+    private HistoryEntry? _editing;
+    private string? _editGroup;
+    private bool _tabRename;
+
+    private sealed record Attempt(string Id, string Name, string? Password, RemoteApp App);
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _settings = Storage.LoadSettings();
+        _history = new ObservableCollection<HistoryEntry>(Storage.LoadHistory().OrderByDescending(h => h.LastAccess));
+        HistoryList.ItemsSource = _visible;
+
+        foreach (var g in _history.Select(h => h.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            if (!_settings.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) _settings.Groups.Add(g);
+
+        DetectApps();
+        ApplyViewMode();
+        RefreshHistoryView();
+        UpdateRecommendation();
+
+        _toastTimer.Tick += (_, _) => HideToast();
+        _clockTimer.Tick += (_, _) => { foreach (var h in _history) h.RefreshTime(); };
+        _clockTimer.Start();
+
+        Opened += (_, _) => { IdBox.Focus(); CheckClipboard(); };
+        Activated += (_, _) => CheckClipboard();
+        AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
+    }
+
+    // ───────────────────────── Captura (--screenshot) ─────────────────────────
+
+    public void SetViewModeForCapture(string mode)
+    {
+        _settings.ViewMode = mode;
+        ApplyViewMode();
+    }
+
+    public void FillIdForCapture(string id) => FillForm(IdFormat.Normalize(id), keepName: false);
+
+    // ───────────────────────── Conexão ─────────────────────────
+
+    private void AppButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (AppOf(sender) is { } app) ConnectFromForm(app);
+    }
+
+    private static RemoteApp? AppOf(object? sender)
+    {
+        var raw = (sender as Button)?.CommandParameter ?? (sender as Control)?.Tag;
+        return raw is string s && Enum.TryParse<RemoteApp>(s, out var app) ? app : null;
+    }
+
+    private void ConnectFromForm(RemoteApp app)
+    {
+        var id = IdFormat.Normalize(IdBox.Text ?? "");
+        if (!IdFormat.IsValid(id))
+        {
+            ShowToast(id.Length == 0 ? "Informe o ID ou o endereço do cliente." : "ID inválido. Use apenas letras, números, @ . _ : -",
+                      error: true);
+            IdBox.Focus();
+            IdBox.SelectAll();
+            return;
+        }
+        var password = string.IsNullOrEmpty(PasswordBox.Text) ? null : PasswordBox.Text;
+        Connect(new Attempt(id, (NameBox.Text ?? "").Trim(), password, app));
+    }
+
+    private async void Connect(Attempt attempt)
+    {
+        var exe = await EnsureExecutable(attempt.App);
+        if (exe == null) return;
+
+        if (!attempt.App.Accepts(attempt.Id))
+            ShowToast(attempt.App == RemoteApp.RDP
+                ? "RDP precisa de um IP ou nome de rede (ex.: 192.168.0.10). Tentando mesmo assim."
+                : $"Isso parece um endereço de rede; o {attempt.App} usa ID. Tentando mesmo assim.", error: true);
+
+        try
+        {
+            RemoteLauncher.Launch(attempt.App, exe, attempt.Id, attempt.Password);
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Não foi possível abrir o {attempt.App}: {ex.Message}", error: true);
+            return;
+        }
+
+        var entry = Find(attempt.Id);
+        if (entry == null)
+        {
+            entry = new HistoryEntry { RemoteId = attempt.Id, App = attempt.App };
+            if (_activeGroup != null && Search.Length == 0) entry.Group = _activeGroup;
+            _history.Insert(0, entry);
+        }
+        else
+        {
+            var index = _history.IndexOf(entry);
+            if (index > 0) _history.Move(index, 0);
+        }
+
+        if (entry.App != attempt.App) entry.Confirmed = false;
+        entry.App = attempt.App;
+        if (!string.IsNullOrWhiteSpace(attempt.Name)) entry.Name = attempt.Name;
+        entry.LastAccess = DateTime.Now;
+        entry.Count++;
+        SaveHistory();
+
+        if (_lastAttempt == null || !_lastAttempt.Id.Equals(attempt.Id, StringComparison.OrdinalIgnoreCase))
+            _tried.Clear();
+        _tried.Add(attempt.App);
+        _lastAttempt = attempt;
+        RefreshHistoryView();
+        ShowAttemptBanner(attempt, entry);
+        UpdateRecommendation();
+
+        if (attempt.App == RemoteApp.TeamViewer)
+        {
+            // O TeamViewer para Linux pode ignorar o ID da linha de comando: deixa o ID pronto para colar.
+            await SetClipboard(attempt.Id);
+            ShowToast("ID copiado. Se o TeamViewer não conectar sozinho, cole o ID nele (Ctrl+V).", icon: "IconInfo");
+        }
+        else if (attempt.App == RemoteApp.RDP && attempt.Password != null)
+        {
+            ShowToast("No RDP, usuário e senha são digitados na janela de conexão.");
+        }
+    }
+
+    private async Task<string?> EnsureExecutable(RemoteApp app)
+    {
+        var path = _settings.GetPath(app);
+        if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+
+        path = RemoteLauncher.Detect(app);
+        if (path == null)
+        {
+            if (app == RemoteApp.RDP)
+            {
+                ShowToast("Nenhum cliente RDP encontrado. Instale o Remmina (ex.: sudo apt install remmina).", error: true);
+                return null;
+            }
+            ShowToast($"{app} não encontrado neste computador. Localize o executável.", error: true);
+            path = await BrowseExecutable(app);
+        }
+        if (path == null) return null;
+        SetPath(app, path);
+        return path;
+    }
+
+    private void ShowAttemptBanner(Attempt attempt, HistoryEntry entry)
+    {
+        AttemptDot.Fill = BrushFor(attempt.App);
+        AttemptText.Text = $"Abrindo {attempt.App} → {IdFormat.Pretty(attempt.Id)}" +
+                           (string.IsNullOrWhiteSpace(entry.Name) ? "" : $"  ({entry.Name})");
+
+        var next = NextCandidate(attempt.Id);
+        TryOtherButton.Tag = next?.ToString();
+        TryOtherButton.IsVisible = next != null;
+        Grid.SetColumnSpan(WorkedButton, next != null ? 1 : 3);
+        TryOtherText.Text = $"Não, tentar {next}";
+        AttemptSub.Text = attempt.App == RemoteApp.RDP
+            ? "Entre com usuário e senha na janela de conexão. Conectou?"
+            : "A janela da sessão abre no próprio aplicativo. Conectou?";
+
+        AttemptBanner.IsVisible = true;
+        ShortcutsText.IsVisible = false;
+        IntroText.IsVisible = false;
+    }
+
+    private void HideAttemptBanner()
+    {
+        AttemptBanner.IsVisible = false;
+        ShortcutsText.IsVisible = true;
+        IntroText.IsVisible = true;
+    }
+
+    private void DismissBanner_Click(object? sender, RoutedEventArgs e) => HideAttemptBanner();
+
+    private RemoteApp? NextCandidate(string id)
+    {
+        var order = IdFormat.IsAddress(id) ? new[] { RemoteApp.RDP } : RemoteApps.ById;
+        foreach (var app in order)
+            if (!_tried.Contains(app) && IsAvailable(app)) return app;
+        return null;
+    }
+
+    private bool IsAvailable(RemoteApp app)
+    {
+        var path = _settings.GetPath(app);
+        return !string.IsNullOrEmpty(path) && File.Exists(path);
+    }
+
+    private void Worked_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_lastAttempt == null) return;
+        if (Find(_lastAttempt.Id) is { } entry)
+        {
+            entry.App = _lastAttempt.App;
+            entry.Confirmed = true;
+            SaveHistory();
+        }
+        HideAttemptBanner();
+        ShowToast($"Anotado: {IdFormat.Pretty(_lastAttempt.Id)} usa {_lastAttempt.App}.", icon: "IconCheck");
+        UpdateRecommendation();
+    }
+
+    private void TryOther_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_lastAttempt == null || AppOf(TryOtherButton) is not { } next) return;
+        Connect(_lastAttempt with { App = next });
+    }
+
+    // ───────────────────────── Formulário ─────────────────────────
+
+    private void IdBox_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        UpdateRecommendation();
+        if (!string.IsNullOrEmpty(IdBox.Text)) ClipChip.IsVisible = false;
+    }
+
+    private void UpdateRecommendation()
+    {
+        var id = IdFormat.Normalize(IdBox.Text ?? "");
+        var entry = id.Length > 0 ? Find(id) : null;
+        var name = NameBox.Text ?? "";
+
+        if (entry != null)
+        {
+            _recommended = entry.App;
+            HintDot.Fill = BrushFor(entry.App);
+            HintText.Text = entry.Confirmed
+                ? $"{entry.DisplayName}: funciona no {entry.App} (confirmado)."
+                : $"{entry.DisplayName}: último acesso tentado pelo {entry.App}.";
+            if (string.IsNullOrWhiteSpace(name) || name == _autoName)
+            {
+                NameBox.Text = entry.Name;
+                _autoName = entry.Name;
+            }
+        }
+        else if (IdFormat.IsAddress(id))
+        {
+            _recommended = RemoteApp.RDP;
+            HintDot.Fill = BrushFor(RemoteApp.RDP);
+            HintText.Text = "Endereço de rede detectado: use a Área de Trabalho Remota (RDP).";
+        }
+        else if (id.Contains("@ad", StringComparison.OrdinalIgnoreCase))
+        {
+            _recommended = RemoteApp.AnyDesk;
+            HintDot.Fill = BrushFor(RemoteApp.AnyDesk);
+            HintText.Text = "Alias do AnyDesk detectado (@ad).";
+        }
+        else if (id.Length > 0)
+        {
+            _recommended = MostUsedApp();
+            HintDot.Fill = Res("AccentBrush");
+            HintText.Text = $"ID novo. Tente o {_recommended}; se não conectar, tente o próximo.";
+        }
+        else
+        {
+            _recommended = MostUsedApp();
+            HintDot.Fill = Res("TextFaintBrush");
+            HintText.Text = "Digite ou cole o ID (ou IP, para RDP).";
+        }
+
+        if (entry == null && _autoName != null && NameBox.Text == _autoName)
+        {
+            NameBox.Text = "";
+            _autoName = null;
+        }
+
+        bool show = id.Length > 0;
+        AnyRec.IsVisible = show && _recommended == RemoteApp.AnyDesk;
+        RustRec.IsVisible = show && _recommended == RemoteApp.RustDesk;
+        TvRec.IsVisible = show && _recommended == RemoteApp.TeamViewer;
+        RdpRec.IsVisible = show && _recommended == RemoteApp.RDP;
+    }
+
+    private RemoteApp MostUsedApp()
+    {
+        var pool = _history.Where(h => h.Confirmed && h.App != RemoteApp.RDP).ToList();
+        if (pool.Count == 0) pool = _history.Where(h => h.App != RemoteApp.RDP).ToList();
+        var ranked = RemoteApps.ById.Where(IsAvailable).OrderByDescending(a => pool.Count(h => h.App == a)).ToList();
+        return ranked.Count > 0 ? ranked[0] : RemoteApp.AnyDesk;
+    }
+
+    private void Field_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            ConnectFromForm(_recommended);
+        }
+    }
+
+    private void Window_KeyDown(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.F2: e.Handled = true; ConnectFromForm(RemoteApp.AnyDesk); break;
+            case Key.F3: e.Handled = true; ConnectFromForm(RemoteApp.RustDesk); break;
+            case Key.F4: e.Handled = true; ConnectFromForm(RemoteApp.TeamViewer); break;
+            case Key.F5: e.Handled = true; ConnectFromForm(RemoteApp.RDP); break;
+            case Key.Escape when AttemptBanner.IsVisible: e.Handled = true; HideAttemptBanner(); break;
+        }
+    }
+
+    private void NameBox_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        var entry = Find(IdFormat.Normalize(IdBox.Text ?? ""));
+        var name = (NameBox.Text ?? "").Trim();
+        if (entry != null && name.Length > 0 && name != entry.Name)
+        {
+            entry.Name = name;
+            SaveHistory();
+            UpdateRecommendation();
+        }
+    }
+
+    private async void Paste_Click(object? sender, RoutedEventArgs e)
+    {
+        var text = await GetClipboard();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowToast("A área de transferência está vazia.", error: true);
+            return;
+        }
+        FillForm(IdFormat.Normalize(text), keepName: false);
+    }
+
+    private async void CheckClipboard()
+    {
+        if (!string.IsNullOrEmpty(IdBox.Text)) { ClipChip.IsVisible = false; return; }
+        var text = await GetClipboard();
+        if (!IdFormat.LooksLikeId(text)) { ClipChip.IsVisible = false; return; }
+
+        var id = IdFormat.Normalize(text!);
+        if (id == _dismissedClip) return;
+        ClipChipText.Text = $"Usar ID copiado: {IdFormat.Pretty(id)}";
+        ClipChip.Tag = id;
+        ClipChip.IsVisible = true;
+    }
+
+    private void ClipChip_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ClipChip.Tag is string id)
+        {
+            _dismissedClip = id;
+            FillForm(id, keepName: false);
+        }
+    }
+
+    private async Task<string?> GetClipboard()
+    {
+        try { return Clipboard is { } c ? await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(c) : null; }
+        catch { return null; }
+    }
+
+    private async Task SetClipboard(string text)
+    {
+        try { if (Clipboard is { } c) await c.SetTextAsync(text); }
+        catch { }
+    }
+
+    private void FillForm(string id, bool keepName, string? name = null)
+    {
+        if (!keepName)
+        {
+            NameBox.Text = name ?? "";
+            _autoName = string.IsNullOrEmpty(name) ? null : name;
+        }
+        PasswordBox.Text = "";
+        IdBox.Text = IdFormat.Pretty(id);
+        IdBox.CaretIndex = IdBox.Text.Length;
+        IdBox.Focus();
+    }
+
+    // ───────────────────────── Histórico ─────────────────────────
+
+    private string Search => (SearchBox.Text ?? "").Trim();
+
+    private HistoryEntry? Find(string id) =>
+        _history.FirstOrDefault(h => h.RemoteId.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    private bool FilterHistory(HistoryEntry h)
+    {
+        var q = Search;
+        if (q.Length > 0)
+        {
+            var qId = IdFormat.Normalize(q);
+            return h.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || h.RemoteId.Contains(qId, StringComparison.OrdinalIgnoreCase)
+                   || h.RemoteId.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || (h.Group?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+        }
+        return _activeGroup == null || string.Equals(h.Group, _activeGroup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private IEnumerable<HistoryEntry> Sorted(IEnumerable<HistoryEntry> items) => _settings.SortMode switch
+    {
+        "nome" => items.OrderBy(h => h.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+        "app" => items.OrderBy(h => h.App).ThenBy(h => h.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+        "acessos" => items.OrderByDescending(h => h.Count).ThenByDescending(h => h.LastAccess),
+        _ => items.OrderByDescending(h => h.LastAccess),
+    };
+
+    private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e) => RefreshHistoryView();
+
+    private void RefreshHistoryView()
+    {
+        if (_history == null) return;
+        _visible.Clear();
+        foreach (var h in Sorted(_history.Where(FilterHistory))) _visible.Add(h);
+        UpdateHistoryHeader();
+    }
+
+    private void UpdateHistoryHeader()
+    {
+        bool searching = Search.Length > 0;
+
+        string Summary(IReadOnlyCollection<HistoryEntry> items, string noun, string plural)
+        {
+            var perApp = RemoteApps.All
+                .Select(a => (App: a, N: items.Count(h => h.App == a)))
+                .Where(x => x.N > 0)
+                .Select(x => $"{x.N} {x.App}");
+            return string.Join("  ·  ", perApp.Prepend($"{items.Count} {(items.Count == 1 ? noun : plural)}"));
+        }
+
+        if (searching)
+        {
+            HistoryTitle.Text = "Resultados da busca";
+            HistoryCount.Text = _visible.Count == 0
+                ? "Nada encontrado em nenhuma aba"
+                : $"{_visible.Count} {(_visible.Count == 1 ? "encontrado" : "encontrados")} em todas as abas";
+        }
+        else if (_activeGroup != null)
+        {
+            HistoryTitle.Text = _activeGroup;
+            HistoryCount.Text = _visible.Count == 0 ? "Nenhuma máquina nesta aba" : Summary(_visible, "máquina", "máquinas");
+        }
+        else
+        {
+            HistoryTitle.Text = "Histórico de conexões";
+            HistoryCount.Text = _history.Count == 0 ? "Nenhum cliente salvo" : Summary(_history, "acesso", "acessos");
+        }
+        TabMenuButton.IsVisible = _activeGroup != null && !searching;
+        HistoryList.Classes.Set("ingroup", _activeGroup != null && !searching);
+
+        EmptyState.IsVisible = _visible.Count == 0;
+        (EmptyTitle.Text, EmptyText.Text) = searching
+            ? ("Nada encontrado", "Nenhum acesso de nenhuma aba corresponde à busca.")
+            : _activeGroup != null
+                ? ("Nenhuma máquina aqui ainda", "Conecte com esta aba aberta, ou use o botão ✎ de um acesso para movê-lo para cá.")
+                : ("Nenhum acesso ainda", "As conexões feitas aparecem aqui, lembrando qual aplicativo funcionou.");
+    }
+
+    // ───────────────────────── Abas ─────────────────────────
+
+    private void RebuildTabs()
+    {
+        bool searching = Search.Length > 0;
+        TabsPanel.Children.Clear();
+        TabsPanel.Children.Add(MakeTab(null, "Histórico de conexões", _history.Count, !searching && _activeGroup == null));
+        foreach (var g in _settings.Groups)
+        {
+            int n = _history.Count(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase));
+            TabsPanel.Children.Add(MakeTab(g, g, n, !searching && string.Equals(_activeGroup, g, StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private Button MakeTab(string? group, string label, int count, bool active)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+        row.Children.Add(new Path
+        {
+            Data = Geo(group == null ? "IconHistory" : "IconFolder"), Width = 14, Height = 14, Stretch = Stretch.Uniform,
+            Fill = Res(active ? "AccentBrush" : "TextDimBrush"), HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var text = new TextBlock
+        {
+            Text = label, Margin = new Thickness(8, 0, 10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        Control right = active
+            ? new Path { Data = Geo("IconCheck"), Width = 12, Height = 12, Stretch = Stretch.Uniform, Fill = Res("AccentBrush"),
+                         VerticalAlignment = VerticalAlignment.Center }
+            : new TextBlock { Text = count.ToString(), FontSize = 12.5, Foreground = Res("TextFaintBrush"),
+                              VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(right, 2);
+        row.Children.Add(right);
+
+        var button = new Button { Classes = { "f", "menu" }, Content = row };
+        button.Click += (_, _) =>
+        {
+            TabsPopup.IsOpen = false;
+            _activeGroup = group;
+            if (Search.Length > 0) SearchBox.Text = "";
+            else RefreshHistoryView();
+        };
+        return button;
+    }
+
+    private void TabSwitch_Click(object? sender, RoutedEventArgs e)
+    {
+        RebuildTabs();
+        TabsPopup.PlacementTarget = TabSwitchButton;
+        TabsPopup.HorizontalOffset = -12;
+        TabsPopup.IsOpen = true;
+    }
+
+    private void TabsPopup_Opened(object? sender, EventArgs e) => TabChevron.Data = Geo("IconChevronUp");
+    private void TabsPopup_Closed(object? sender, EventArgs e) => TabChevron.Data = Geo("IconChevronDown");
+
+    private void NewTab_Click(object? sender, RoutedEventArgs e) => OpenTabPopup(NewTabButton, rename: false);
+
+    private void NewTabFromList_Click(object? sender, RoutedEventArgs e)
+    {
+        TabsPopup.IsOpen = false;
+        OpenTabPopup(TabSwitchButton, rename: false);
+    }
+
+    private void TabMenu_Click(object? sender, RoutedEventArgs e) => OpenTabPopup(TabMenuButton, rename: true);
+
+    private string EnsureGroup(string name)
+    {
+        name = name.Trim();
+        var existing = _settings.Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (existing != null) return existing;
+        _settings.Groups.Add(name);
+        TrySaveSettings();
+        return name;
+    }
+
+    private void OpenTabPopup(Control target, bool rename)
+    {
+        _tabRename = rename;
+        TabPopupTitle.Text = rename ? "Editar aba" : "Nova aba";
+        TabPopupHint.Text = rename
+            ? "Ao excluir, as máquinas continuam no Histórico de conexões."
+            : "Agrupe as máquinas de um cliente, como \"Padaria\".";
+        TabNameBox.Text = rename ? _activeGroup ?? "" : "";
+        TabDeleteButton.IsVisible = rename;
+        TabPopup.PlacementTarget = target;
+        TabPopup.HorizontalOffset = -12;
+        TabPopup.IsOpen = true;
+    }
+
+    private void TabPopup_Opened(object? sender, EventArgs e)
+    {
+        TabNameBox.Focus();
+        TabNameBox.SelectAll();
+    }
+
+    private void TabPopup_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; SaveTab(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; TabPopup.IsOpen = false; }
+    }
+
+    private void TabSave_Click(object? sender, RoutedEventArgs e) => SaveTab();
+
+    private void SaveTab()
+    {
+        var name = (TabNameBox.Text ?? "").Trim();
+        if (name.Length == 0) { ShowToast("Dê um nome para a aba.", error: true); return; }
+
+        if (!_tabRename)
+        {
+            _activeGroup = EnsureGroup(name);
+        }
+        else if (_activeGroup != null && name != _activeGroup)
+        {
+            var old = _activeGroup;
+            bool clash = _settings.Groups.Any(g => g.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                                                   !g.Equals(old, StringComparison.OrdinalIgnoreCase));
+            if (clash) { ShowToast($"Já existe uma aba chamada \"{name}\".", error: true); return; }
+
+            _settings.Groups[_settings.Groups.FindIndex(g => g.Equals(old, StringComparison.OrdinalIgnoreCase))] = name;
+            foreach (var h in _history.Where(h => string.Equals(h.Group, old, StringComparison.OrdinalIgnoreCase)))
+                h.Group = name;
+            _activeGroup = name;
+            TrySaveSettings();
+            SaveHistory();
+        }
+
+        TabPopup.IsOpen = false;
+        if (Search.Length > 0) SearchBox.Text = "";
+        else RefreshHistoryView();
+    }
+
+    private void TabDelete_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeGroup is not { } group) return;
+        int index = _settings.Groups.FindIndex(g => g.Equals(group, StringComparison.OrdinalIgnoreCase));
+        var moved = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        foreach (var h in moved) h.Group = null;
+        if (index >= 0) _settings.Groups.RemoveAt(index);
+        _activeGroup = null;
+        TrySaveSettings();
+        SaveHistory();
+        TabPopup.IsOpen = false;
+        RefreshHistoryView();
+
+        ShowToast($"Aba \"{group}\" excluída. As máquinas continuam no Histórico.", icon: "IconDelete",
+            actionText: "Desfazer", action: () =>
+            {
+                _settings.Groups.Insert(Math.Clamp(index, 0, _settings.Groups.Count), group);
+                foreach (var h in moved) h.Group = group;
+                _activeGroup = group;
+                TrySaveSettings();
+                SaveHistory();
+                RefreshHistoryView();
+            });
+    }
+
+    // ───────────────────────── Menus: exibição, ordem, lista ─────────────────────────
+
+    private sealed record MenuEntry(string Text, Action? Action, bool Checked = false, string? IconKey = null,
+                                    IBrush? Color = null, bool Danger = false, string? Hint = null, IImage? Logo = null)
+    {
+        public static readonly MenuEntry Separator = new("-", null);
+    }
+
+    private void ShowMenu(Control target, string title, IEnumerable<MenuEntry> items)
+    {
+        MenuTitle.Text = title.ToUpperInvariant();
+        MenuPanel.Children.Clear();
+        foreach (var item in items)
+        {
+            if (item == MenuEntry.Separator)
+            {
+                MenuPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(6, 4), Background = Res("LineBrush") });
+                continue;
+            }
+
+            var color = item.Danger ? Res("DangerBrush") : item.Color ?? Res(item.Checked ? "AccentBrush" : "TextDimBrush");
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            if (item.Logo != null || item.IconKey != null)
+            {
+                Control icon = item.IconKey is { } key && key.StartsWith("Icon")
+                    ? new Border
+                    {
+                        Width = 30, Height = 30, CornerRadius = new CornerRadius(8),
+                        Background = item.Color != null ? Brushes.Transparent : new SolidColorBrush(Color.Parse("#1F7C8CFF")),
+                        Child = new Path { Data = Geo(key), Width = 15, Height = 15, Stretch = Stretch.Uniform, Fill = color },
+                    }
+                    : new Border { Width = 30, Height = 30 };
+                if (item.Logo != null)
+                    icon = new AppLogo { App = Enum.Parse<RemoteApp>(item.IconKey!), Width = 24, Height = 24,
+                                         CornerRadius = new CornerRadius(6), Margin = new Thickness(3) };
+                row.Children.Add(icon);
+            }
+            var label = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            label.Children.Add(new TextBlock
+            {
+                Text = item.Text, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontWeight = item.Checked ? FontWeight.SemiBold : FontWeight.Normal,
+                Foreground = item.Danger ? color : Res("TextBrush"),
+            });
+            if (item.Hint != null)
+                label.Children.Add(new TextBlock { Text = item.Hint, FontSize = 11.5, Foreground = Res("TextDimBrush") });
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
+            if (item.Checked)
+            {
+                var check = new Path { Data = Geo("IconCheck"), Width = 13, Height = 13, Stretch = Stretch.Uniform,
+                                       Fill = Res("AccentBrush"), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(check, 2);
+                row.Children.Add(check);
+            }
+
+            var button = new Button { Classes = { "f", "menu" }, Content = row, Padding = new Thickness(8, 6) };
+            var action = item.Action;
+            button.Click += (_, _) => { MenuPopup.IsOpen = false; action?.Invoke(); };
+            MenuPanel.Children.Add(button);
+        }
+
+        MenuPopup.PlacementTarget = target;
+        MenuPopup.HorizontalOffset = 12;
+        MenuPopup.IsOpen = true;
+    }
+
+    private void ViewMenu_Click(object? sender, RoutedEventArgs e) => ShowMenu(ViewButton, "Exibição", new[]
+    {
+        new MenuEntry("Lista", () => SetViewMode("lista"), _settings.ViewMode == "lista", "IconList", Hint: "Detalhes e atalhos de cada app"),
+        new MenuEntry("Blocos grandes", () => SetViewMode("grandes"), _settings.ViewMode == "grandes", "IconGrid", Hint: "Cartões com a cor do aplicativo"),
+        new MenuEntry("Blocos pequenos", () => SetViewMode("pequenos"), _settings.ViewMode == "pequenos", "IconModule", Hint: "Mais máquinas na tela"),
+    });
+
+    private void SortMenu_Click(object? sender, RoutedEventArgs e) => ShowMenu(SortButton, "Ordenar por", new[]
+    {
+        new MenuEntry("Mais recentes", () => SetSort("recentes"), _settings.SortMode == "recentes"),
+        new MenuEntry("Nome (A–Z)", () => SetSort("nome"), _settings.SortMode == "nome"),
+        new MenuEntry("Aplicativo", () => SetSort("app"), _settings.SortMode == "app"),
+        new MenuEntry("Mais acessados", () => SetSort("acessos"), _settings.SortMode == "acessos"),
+    });
+
+    private void ListMenu_Click(object? sender, RoutedEventArgs e) => ShowMenu(ListMenuButton, "Lista de acessos", new[]
+    {
+        new MenuEntry("Importar lista", ImportList, IconKey: "IconPlaylistAdd", Hint: "Adiciona acessos de uma planilha .csv"),
+        new MenuEntry("Baixar modelo de planilha", DownloadTemplate, IconKey: "IconDownload", Color: Res("SuccessBrush"),
+                      Hint: "aba ; nome ; id ; aplicativo"),
+        new MenuEntry("Exportar lista", ExportList, IconKey: "IconUpload", Color: new SolidColorBrush(Color.Parse("#F5B85C")),
+                      Hint: "Backup ou para enviar a um colega"),
+    });
+
+    private void SetViewMode(string mode)
+    {
+        _settings.ViewMode = mode;
+        TrySaveSettings();
+        ApplyViewMode();
+    }
+
+    private void SetSort(string mode)
+    {
+        _settings.SortMode = mode;
+        TrySaveSettings();
+        RefreshHistoryView();
+    }
+
+    private void ApplyViewMode()
+    {
+        var (template, wrap, icon) = _settings.ViewMode switch
+        {
+            "grandes" => ("HistoryTileLarge", true, "IconGrid"),
+            "pequenos" => ("HistoryTileSmall", true, "IconModule"),
+            _ => ("HistoryItem", false, "IconList"),
+        };
+        HistoryList.ItemTemplate = (IDataTemplate)Resources[template]!;
+        HistoryList.ItemsPanel = wrap
+            ? new FuncTemplate<Panel?>(() => new WrapPanel())
+            : new FuncTemplate<Panel?>(() => new StackPanel());
+        ViewIcon.Data = Geo(icon);
+    }
+
+    // ───────────────────────── Importar / exportar ─────────────────────────
+
+    private static readonly FilePickerFileType CsvType = new("Planilha CSV") { Patterns = new[] { "*.csv", "*.txt" } };
+
+    private async void DownloadTemplate()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Salvar modelo de planilha", SuggestedFileName = "modelo-elo.csv", DefaultExtension = "csv",
+            FileTypeChoices = new[] { CsvType },
+        });
+        if (file?.TryGetLocalPath() is { } path)
+            SaveCsv(path, CsvList.Template(), "Modelo salvo. Preencha e use \"Importar lista\".");
+    }
+
+    private async void ExportList()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Exportar lista de acessos", SuggestedFileName = $"elo-acessos-{DateTime.Now:yyyy-MM-dd}.csv",
+            DefaultExtension = "csv", FileTypeChoices = new[] { CsvType },
+        });
+        if (file?.TryGetLocalPath() is { } path)
+            SaveCsv(path, CsvList.Export(_history), $"{_history.Count} acessos exportados.");
+    }
+
+    private void SaveCsv(string file, string content, string message)
+    {
+        try
+        {
+            CsvList.Save(file, content);
+            ShowToast(message, icon: "IconCheck", actionText: "Abrir", action: () =>
+            {
+                try { RemoteLauncher.Open(file); }
+                catch (Exception ex) { ShowToast($"Não foi possível abrir: {ex.Message}", error: true); }
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Não foi possível salvar: {ex.Message}", error: true);
+        }
+    }
+
+    private async void ImportList()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Importar lista de acessos", AllowMultiple = false, FileTypeFilter = new[] { CsvType, FilePickerFileTypes.All },
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+
+        CsvList.ParseResult result;
+        try { result = CsvList.Parse(CsvList.Load(path)); }
+        catch (Exception ex) { ShowToast($"Não foi possível ler o arquivo: {ex.Message}", error: true); return; }
+
+        int added = 0, updated = 0;
+        foreach (var row in result.Rows)
+        {
+            var group = row.Group != null ? EnsureGroup(row.Group) : null;
+            var entry = Find(row.Id);
+            if (entry == null)
+            {
+                _history.Add(new HistoryEntry
+                {
+                    RemoteId = row.Id, Name = row.Name, Group = group,
+                    App = row.App ?? (IdFormat.IsAddress(row.Id) ? RemoteApp.RDP : MostUsedApp()),
+                    Confirmed = row.App != null,
+                });
+                added++;
+            }
+            else
+            {
+                if (row.Name.Length > 0) entry.Name = row.Name;
+                if (group != null) entry.Group = group;
+                if (row.App is { } app && app != entry.App) { entry.App = app; entry.Confirmed = true; }
+                updated++;
+            }
+        }
+
+        if (added + updated > 0)
+        {
+            SaveHistory();
+            RefreshHistoryView();
+        }
+
+        var summary = $"{added} {(added == 1 ? "acesso importado" : "acessos importados")}" +
+                      (updated > 0 ? $", {updated} atualizado{(updated == 1 ? "" : "s")}" : "") +
+                      (result.Errors.Count > 0 ? $", {result.Errors.Count} com erro" : "") + ".";
+        ShowToast(summary, error: added + updated == 0, icon: added + updated > 0 ? "IconCheck" : null);
+
+        if (result.Errors.Count > 0)
+        {
+            var shown = result.Errors.Take(15).ToList();
+            if (result.Errors.Count > shown.Count) shown.Add($"... e mais {result.Errors.Count - shown.Count}.");
+            await MessageWindow.Show(this, "Importar lista",
+                "Estas linhas não foram importadas:\n\n" + string.Join("\n", shown) +
+                "\n\nColunas esperadas: aba;nome;id;aplicativo (só o id é obrigatório).\n" +
+                "Aplicativos aceitos: AnyDesk, RustDesk, TeamViewer, RDP.");
+        }
+    }
+
+    // ───────────────────────── Balão de edição ─────────────────────────
+
+    private void OpenEditPopup(HistoryEntry h, Control target)
+    {
+        _editing = h;
+        _editGroup = h.Group;
+        EditSubtitle.Text = $"{h.DisplayId}  ·  {h.AppName}";
+        EditNameBox.Text = h.Name;
+        EditNewGroupBox.Text = "";
+        BuildEditGroups();
+        EditPopup.PlacementTarget = target;
+        EditPopup.HorizontalOffset = 12;
+        EditPopup.IsOpen = true;
+    }
+
+    private void BuildEditGroups()
+    {
+        EditGroupsPanel.Children.Clear();
+        foreach (var g in _settings.Groups.Cast<string?>().Prepend(null))
+        {
+            var chip = new Button { Classes = { "f", "chip" }, Content = g ?? "Sem aba" };
+            chip.Classes.Set("active", string.Equals(g, _editGroup, StringComparison.OrdinalIgnoreCase));
+            chip.Click += (_, _) =>
+            {
+                _editGroup = g;
+                EditNewGroupBox.Text = "";
+                BuildEditGroups();
+            };
+            EditGroupsPanel.Children.Add(chip);
+        }
+    }
+
+    private void EditPopup_Opened(object? sender, EventArgs e)
+    {
+        EditNameBox.Focus();
+        EditNameBox.SelectAll();
+    }
+
+    private void EditPopup_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; SaveEdit(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; EditPopup.IsOpen = false; }
+    }
+
+    private void EditSave_Click(object? sender, RoutedEventArgs e) => SaveEdit();
+    private void EditCancel_Click(object? sender, RoutedEventArgs e) => EditPopup.IsOpen = false;
+
+    private void SaveEdit()
+    {
+        if (_editing is not { } h) return;
+        var newGroup = (EditNewGroupBox.Text ?? "").Trim();
+        if (newGroup.Length > 0) _editGroup = EnsureGroup(newGroup);
+
+        h.Name = (EditNameBox.Text ?? "").Trim();
+        h.Group = _editGroup;
+        SaveHistory();
+        EditPopup.IsOpen = false;
+        RefreshHistoryView();
+        if (IdFormat.Normalize(IdBox.Text ?? "").Equals(h.RemoteId, StringComparison.OrdinalIgnoreCase))
+        {
+            NameBox.Text = h.Name;
+            _autoName = h.Name;
+            UpdateRecommendation();
+        }
+        ShowToast(h.Group == null ? $"{h.DisplayName} atualizado." : $"{h.DisplayName} salvo na aba {h.Group}.", icon: "IconCheck");
+    }
+
+    private void SaveHistory()
+    {
+        try { Storage.SaveHistory(_history); }
+        catch (Exception ex) { ShowToast($"Falha ao salvar o histórico: {ex.Message}", error: true); }
+        UpdateHistoryHeader();
+    }
+
+    // ───────────────────────── Itens do histórico ─────────────────────────
+
+    private static bool IsInsideButton(object? source)
+    {
+        for (var v = source as Visual; v != null; v = v.GetVisualParent())
+        {
+            if (v is Button) return true;
+            if (v is ContentPresenter { Parent: ItemsControl }) return false;
+        }
+        return false;
+    }
+
+    private void Item_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (IsInsideButton(e.Source)) return;
+        if ((sender as Control)?.DataContext is HistoryEntry h) FillForm(h.RemoteId, keepName: false, name: h.Name);
+    }
+
+    private void Item_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (IsInsideButton(e.Source)) return;
+        if ((sender as Control)?.DataContext is HistoryEntry h) Connect(new Attempt(h.RemoteId, h.Name, null, h.App));
+    }
+
+    private static HistoryEntry? EntryOf(object? sender) => (sender as Control)?.Tag as HistoryEntry;
+
+    private void RowApp_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EntryOf(sender) is { } h && AppOf(sender) is { } app) ConnectEntry(h, app);
+    }
+
+    private void RowCopy_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EntryOf(sender) is { } h) CopyEntry(h);
+    }
+
+    private void RowEdit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EntryOf(sender) is { } h) OpenEditPopup(h, (Control)sender!);
+    }
+
+    private void RowDelete_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EntryOf(sender) is { } h) DeleteEntry(h);
+    }
+
+    private void RowMenu_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EntryOf(sender) is not { } h) return;
+        var target = (Control)sender!;
+        var items = new List<MenuEntry>();
+        foreach (var app in h.IsAddress ? new[] { RemoteApp.RDP } : RemoteApps.ById)
+            items.Add(new MenuEntry($"Conectar com {app}", () => ConnectEntry(h, app), Checked: h.App == app,
+                                    IconKey: app.ToString(), Logo: AppIcons.Get(app) ?? new DrawingImage()));
+        items.Add(MenuEntry.Separator);
+        items.Add(new MenuEntry("Copiar ID", () => CopyEntry(h), IconKey: "IconCopy"));
+        items.Add(new MenuEntry("Editar nome e aba", () => OpenEditPopup(h, target), IconKey: "IconEdit"));
+        items.Add(new MenuEntry("Remover", () => DeleteEntry(h), IconKey: "IconDelete", Danger: true));
+        ShowMenu(target, h.DisplayName, items);
+    }
+
+    private void ConnectEntry(HistoryEntry h, RemoteApp app) => Connect(new Attempt(h.RemoteId, h.Name, null, app));
+
+    private async void CopyEntry(HistoryEntry h)
+    {
+        await SetClipboard(h.RemoteId);
+        _dismissedClip = h.RemoteId;
+        ShowToast($"ID {h.DisplayId} copiado.", icon: "IconCopy");
+    }
+
+    private void DeleteEntry(HistoryEntry h)
+    {
+        _lastRemoved = (h, _history.IndexOf(h));
+        _history.Remove(h);
+        SaveHistory();
+        RefreshHistoryView();
+        UpdateRecommendation();
+        ShowToast($"{h.DisplayName} removido.", icon: "IconDelete", actionText: "Desfazer", action: () =>
+        {
+            if (_lastRemoved is not { } r) return;
+            _history.Insert(Math.Min(r.Index, _history.Count), r.Entry);
+            _lastRemoved = null;
+            SaveHistory();
+            RefreshHistoryView();
+            UpdateRecommendation();
+        });
+    }
+
+    // ───────────────────────── Aplicativos instalados ─────────────────────────
+
+    private void DetectApps()
+    {
+        foreach (var app in RemoteApps.ById)
+        {
+            var current = _settings.GetPath(app);
+            if (string.IsNullOrEmpty(current) || !File.Exists(current))
+                _settings.SetPath(app, RemoteLauncher.Detect(app));
+        }
+        TrySaveSettings();
+        UpdateFooter();
+    }
+
+    private void SetPath(RemoteApp app, string path)
+    {
+        _settings.SetPath(app, path);
+        TrySaveSettings();
+        UpdateFooter();
+    }
+
+    private void TrySaveSettings()
+    {
+        try { Storage.SaveSettings(_settings); } catch { }
+    }
+
+    private void UpdateFooter()
+    {
+        StatusPanel.Children.Clear();
+        foreach (var app in RemoteApps.All)
+        {
+            bool ok = IsAvailable(app);
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+            content.Children.Add(new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center,
+                                               Fill = ok ? Res("SuccessBrush") : Res("DangerBrush") });
+            content.Children.Add(new TextBlock
+            {
+                Text = ok ? $"{app} pronto" : app == RemoteApp.RDP ? "RDP: instale o Remmina" : $"{app} não encontrado",
+                FontSize = 12, Foreground = Res(ok ? "TextDimBrush" : "TextBrush"),
+            });
+            var button = new Button { Classes = { "f" }, Content = content, Padding = new Thickness(8, 4) };
+            ToolTip.SetTip(button, ok ? _settings.GetPath(app) : app == RemoteApp.RDP
+                ? "Instale o Remmina ou o FreeRDP (ex.: sudo apt install remmina)"
+                : "Clique para localizar o executável");
+            var target = app;
+            button.Click += async (_, _) =>
+            {
+                if (target == RemoteApp.RDP) return;
+                if (await BrowseExecutable(target) is { } path) SetPath(target, path);
+            };
+            StatusPanel.Children.Add(button);
+        }
+    }
+
+    private async Task<string?> BrowseExecutable(RemoteApp app)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Localize o executável do {app}", AllowMultiple = false,
+        });
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    private void DataFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(Storage.Folder);
+            RemoteLauncher.Open(Storage.Folder);
+        }
+        catch (Exception ex) { ShowToast($"Não foi possível abrir a pasta: {ex.Message}", error: true); }
+    }
+
+    // ───────────────────────── Aviso (toast) ─────────────────────────
+
+    private void ShowToast(string message, bool error = false, string? icon = null, string? actionText = null, Action? action = null)
+    {
+        ToastText.Text = message;
+        ToastIcon.Data = Geo(icon ?? (error ? "IconInfo" : "IconCheck"));
+        ToastIcon.Fill = Res(error ? "DangerBrush" : "SuccessBrush");
+        _toastAction = action;
+        ToastAction.Content = actionText;
+        ToastAction.IsVisible = actionText != null;
+        Toast.IsVisible = true;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    private void HideToast()
+    {
+        _toastTimer.Stop();
+        Toast.IsVisible = false;
+        _toastAction = null;
+    }
+
+    private void ToastAction_Click(object? sender, RoutedEventArgs e)
+    {
+        var action = _toastAction;
+        HideToast();
+        action?.Invoke();
+    }
+
+    // ───────────────────────── Recursos ─────────────────────────
+
+    private IBrush Res(string key) =>
+        Application.Current!.TryGetResource(key, null, out var value) && value is IBrush b ? b : Brushes.Gray;
+
+    private static Geometry Geo(string key) =>
+        Application.Current!.TryGetResource(key, null, out var value) && value is Geometry g ? g : new StreamGeometry();
+
+    private IBrush BrushFor(RemoteApp app) => app switch
+    {
+        RemoteApp.AnyDesk => Res("AnyBrush"),
+        RemoteApp.TeamViewer => Res("TvBrush"),
+        RemoteApp.RDP => Res("RdpBrush"),
+        _ => Res("RustBrush"),
+    };
+}

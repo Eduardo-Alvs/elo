@@ -19,7 +19,9 @@ public static class Storage
         int i = Array.FindIndex(args, a => a.Equals("--data", StringComparison.OrdinalIgnoreCase));
         if (i >= 0 && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]))
             return Path.GetFullPath(args[i + 1]);
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AcessoRemoto");
+        // Windows: %APPDATA%\AcessoRemoto. Linux: ~/.config/elo (ou $XDG_CONFIG_HOME/elo).
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                            OperatingSystem.IsWindows() ? "AcessoRemoto" : "elo");
     }
 
     private static string HistoryFile => Path.Combine(Folder, "historico.json");

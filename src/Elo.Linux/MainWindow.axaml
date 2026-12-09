@@ -1,0 +1,474 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:AcessoRemoto.Models"
+        xmlns:c="using:AcessoRemoto.Controls"
+        x:Class="AcessoRemoto.MainWindow"
+        Title="Elo" Icon="avares://elo/Assets/icon.png"
+        Width="1120" Height="730" MinWidth="940" MinHeight="620"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <!-- Lista detalhada -->
+        <DataTemplate x:Key="HistoryItem" x:DataType="m:HistoryEntry">
+            <Border Classes="row" MaxWidth="{Binding $parent[ItemsControl].Bounds.Width}" Tapped="Item_Tapped" DoubleTapped="Item_DoubleTapped">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <c:AppLogo App="{Binding App}" Width="40" Height="40" CornerRadius="10" VerticalAlignment="Center"/>
+
+                    <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center" ClipToBounds="True">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="190"/>
+                            <Panel Classes="groupwrap">
+                                <Border CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Background="{StaticResource Surface3Brush}" IsVisible="{Binding HasGroup}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Path Data="{StaticResource IconFolder}" Width="9" Height="9" Stretch="Uniform"
+                                              Fill="{StaticResource TextFaintBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Group}" FontSize="11" Foreground="{StaticResource TextDimBrush}"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="110"/>
+                                    </StackPanel>
+                                </Border>
+                            </Panel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="13"
+                                       Foreground="{StaticResource TextDimBrush}"/>
+                            <TextBlock Text="  •  " Foreground="{StaticResource TextFaintBrush}" FontSize="12"/>
+                            <TextBlock Text="{Binding AppName}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding App, Converter={x:Static c:AppBrushConverter.Instance}}"/>
+                            <Path Data="{StaticResource IconCheck}" Width="11" Height="11" Stretch="Uniform" Margin="6,0,0,0"
+                                  Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" IsVisible="{Binding Confirmed}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
+                        <TextBlock Text="{Binding When}" FontSize="12" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource TextDimBrush}"/>
+                        <TextBlock Text="{Binding CountText}" FontSize="11" HorizontalAlignment="Right" Margin="0,3,0,0"
+                                   Foreground="{StaticResource TextFaintBrush}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,0" IsVisible="{Binding IsIdentifier}">
+                            <Button Classes="f sq" Tag="{Binding}" CommandParameter="AnyDesk" Click="RowApp_Click"
+                                    ToolTip.Tip="Conectar com AnyDesk"
+                                    Classes.active="{Binding App, Converter={x:Static c:AppIsConverter.Instance}, ConverterParameter=AnyDesk}">
+                                <c:AppLogo App="AnyDesk" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
+                            <Button Classes="f sq" Tag="{Binding}" CommandParameter="RustDesk" Click="RowApp_Click"
+                                    ToolTip.Tip="Conectar com RustDesk"
+                                    Classes.active="{Binding App, Converter={x:Static c:AppIsConverter.Instance}, ConverterParameter=RustDesk}">
+                                <c:AppLogo App="RustDesk" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
+                            <Button Classes="f sq" Tag="{Binding}" CommandParameter="TeamViewer" Click="RowApp_Click"
+                                    ToolTip.Tip="Conectar com TeamViewer"
+                                    Classes.active="{Binding App, Converter={x:Static c:AppIsConverter.Instance}, ConverterParameter=TeamViewer}">
+                                <c:AppLogo App="TeamViewer" Width="20" Height="20" CornerRadius="5"/>
+                            </Button>
+                        </StackPanel>
+                        <Button Classes="f pill" Tag="{Binding}" CommandParameter="RDP" Click="RowApp_Click"
+                                Background="{StaticResource RdpGradient}" Margin="0,0,8,0" IsVisible="{Binding IsAddress}"
+                                ToolTip.Tip="Conectar pela Área de Trabalho Remota">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <c:AppLogo App="RDP" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center"/>
+                                <TextBlock Text="Conectar RDP" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="f icon" Tag="{Binding}" Click="RowCopy_Click" ToolTip.Tip="Copiar ID">
+                            <Path Data="{StaticResource IconCopy}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Button Classes="f icon" Tag="{Binding}" Click="RowEdit_Click" ToolTip.Tip="Editar nome e aba">
+                            <Path Data="{StaticResource IconEdit}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Button Classes="f icon danger" Tag="{Binding}" Click="RowDelete_Click" ToolTip.Tip="Remover do histórico">
+                            <Path Data="{StaticResource IconDelete}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Bloco grande -->
+        <DataTemplate x:Key="HistoryTileLarge" x:DataType="m:HistoryEntry">
+            <Border Classes="tile" Width="184" CornerRadius="12" Tapped="Item_Tapped" DoubleTapped="Item_DoubleTapped">
+                <Grid RowDefinitions="108,Auto">
+                    <Border CornerRadius="11,11,0,0" Background="{Binding App, Converter={x:Static c:AppBrushConverter.Instance}, ConverterParameter=gradient}">
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Border CornerRadius="14" Background="#40FFFFFF" Padding="3" HorizontalAlignment="Center">
+                                    <c:AppLogo App="{Binding App}" Width="46" Height="46" CornerRadius="11"/>
+                                </Border>
+                                <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="12"
+                                           Foreground="#E6FFFFFF" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="160"/>
+                            </StackPanel>
+                            <Border CornerRadius="6" Background="#33000000" Padding="6,2" Margin="8"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top">
+                                <TextBlock Text="{Binding AppName}" FontSize="10.5" FontWeight="SemiBold" Foreground="White"/>
+                            </Border>
+                            <Border Width="20" Height="20" CornerRadius="10" Background="#33000000" Margin="8"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Confirmed}"
+                                    ToolTip.Tip="Você confirmou que este ID funciona neste aplicativo">
+                                <Path Data="{StaticResource IconCheck}" Width="11" Height="11" Stretch="Uniform" Fill="White"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1" Margin="12,8,6,9" ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding When}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource TextFaintBrush}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="f icon" Width="28" Height="28" Tag="{Binding}" Click="RowMenu_Click"
+                                ToolTip.Tip="Mais opções">
+                            <Path Data="{StaticResource IconMoreVert}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Bloco pequeno -->
+        <DataTemplate x:Key="HistoryTileSmall" x:DataType="m:HistoryEntry">
+            <Border Classes="tile" Width="186" CornerRadius="10" Padding="6,6,4,6" Tapped="Item_Tapped" DoubleTapped="Item_DoubleTapped">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <c:AppLogo App="{Binding App}" Width="38" Height="38" CornerRadius="8"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Fill="{StaticResource SuccessBrush}" Margin="0,1,6,0"
+                                     VerticalAlignment="Center" IsVisible="{Binding Confirmed}"/>
+                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="84"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="0,2,0,0"
+                                   Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="f icon" Width="28" Height="28" Tag="{Binding}" Click="RowMenu_Click"
+                            ToolTip.Tip="Mais opções">
+                        <Path Data="{StaticResource IconMoreVert}" Width="14" Height="14" Stretch="Uniform"
+                              Fill="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <Grid Margin="18,18,18,10" ColumnDefinitions="400,18,*">
+
+            <!-- ───────── Nova conexão ───────── -->
+            <Border Classes="panel" Padding="24,22,24,20">
+                <Grid RowDefinitions="*,Auto">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="Nova conexão" FontSize="22" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="IntroText" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="20"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       Text="Cole o ID ou o IP do cliente e escolha o aplicativo. Se não conectar, tente o próximo com um clique."/>
+
+                            <TextBlock Classes="label" Text="ID OU ENDEREÇO DO CLIENTE" Margin="2,20,0,8"/>
+                            <Grid>
+                                <TextBox x:Name="IdBox" Classes="input" Height="58" FontSize="22" Padding="16,0,48,0"
+                                         FontFamily="{StaticResource Mono}" Watermark="ID ou IP"
+                                         TextChanged="IdBox_TextChanged" KeyDown="Field_KeyDown"/>
+                                <Button Classes="f icon" HorizontalAlignment="Right" Margin="0,0,10,0" Click="Paste_Click"
+                                        ToolTip.Tip="Colar da área de transferência">
+                                    <Path Data="{StaticResource IconPaste}" Width="15" Height="15" Stretch="Uniform"
+                                          Fill="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                            </Grid>
+                            <Button x:Name="ClipChip" Classes="f ghost" Margin="0,8,0,0" Padding="10,5" IsVisible="False"
+                                    HorizontalAlignment="Left" Click="ClipChip_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Path Data="{StaticResource IconPaste}" Width="12" Height="12" Stretch="Uniform"
+                                          Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ClipChipText" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Grid Margin="2,10,0,0" ColumnDefinitions="Auto,*">
+                                <Ellipse x:Name="HintDot" Width="7" Height="7" Margin="0,6,9,0" VerticalAlignment="Top"
+                                         Fill="{StaticResource TextFaintBrush}"/>
+                                <TextBlock x:Name="HintText" Grid.Column="1" FontSize="12.5" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextDimBrush}"/>
+                            </Grid>
+
+                            <TextBlock Classes="label" Text="NOME DO CLIENTE (OPCIONAL)" Margin="2,18,0,8"/>
+                            <TextBox x:Name="NameBox" Classes="input" Watermark="Ex.: Padaria Central - Caixa 1"
+                                     KeyDown="Field_KeyDown" LostFocus="NameBox_LostFocus"/>
+
+                            <TextBlock Classes="label" Text="SENHA DE ACESSO (OPCIONAL)" Margin="2,18,0,8"/>
+                            <TextBox x:Name="PasswordBox" Classes="input" PasswordChar="•"
+                                     Watermark="Só se o cliente tiver acesso não supervisionado" KeyDown="Field_KeyDown"/>
+
+                            <Grid Margin="0,22,0,0" ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto">
+                                <Panel>
+                                    <Button x:Name="BtnAnyDesk" Classes="f big" Tag="AnyDesk" Background="{StaticResource AnyGradient}"
+                                            Click="AppButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="AnyDesk" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="AnyDesk" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border x:Name="AnyRec" CornerRadius="6" Background="White" Padding="7,2" IsHitTestVisible="False"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-8,0,0" IsVisible="False">
+                                        <TextBlock Text="RECOMENDADO" FontSize="9.5" FontWeight="Bold" Foreground="#D42F27"/>
+                                    </Border>
+                                </Panel>
+                                <Panel Grid.Column="2">
+                                    <Button x:Name="BtnRustDesk" Classes="f big" Tag="RustDesk" Background="{StaticResource RustGradient}"
+                                            Click="AppButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="RustDesk" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="RustDesk" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border x:Name="RustRec" CornerRadius="6" Background="White" Padding="7,2" IsHitTestVisible="False"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-8,0,0" IsVisible="False">
+                                        <TextBlock Text="RECOMENDADO" FontSize="9.5" FontWeight="Bold" Foreground="#1650D8"/>
+                                    </Border>
+                                </Panel>
+                                <Panel Grid.Row="2">
+                                    <Button x:Name="BtnTeamViewer" Classes="f big" Tag="TeamViewer" Background="{StaticResource TvGradient}"
+                                            Click="AppButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="TeamViewer" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="TeamViewer" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border x:Name="TvRec" CornerRadius="6" Background="White" Padding="7,2" IsHitTestVisible="False"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-8,0,0" IsVisible="False">
+                                        <TextBlock Text="RECOMENDADO" FontSize="9.5" FontWeight="Bold" Foreground="#0A7CC2"/>
+                                    </Border>
+                                </Panel>
+                                <Panel Grid.Row="2" Grid.Column="2">
+                                    <Button x:Name="BtnRDP" Classes="f big" Tag="RDP" Background="{StaticResource RdpGradient}"
+                                            Click="AppButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Border CornerRadius="8" Background="#F2FFFFFF" Padding="2" VerticalAlignment="Center">
+                                                <c:AppLogo App="RDP" Width="24" Height="24" CornerRadius="6"/>
+                                            </Border>
+                                            <TextBlock Text="RDP" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border x:Name="RdpRec" CornerRadius="6" Background="White" Padding="7,2" IsHitTestVisible="False"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-8,0,0" IsVisible="False">
+                                        <TextBlock Text="RECOMENDADO" FontSize="9.5" FontWeight="Bold" Foreground="#6526D6"/>
+                                    </Border>
+                                </Panel>
+                            </Grid>
+
+                            <TextBlock x:Name="ShortcutsText" FontSize="11.5" Margin="2,16,0,0" LineHeight="18"
+                                       Foreground="{StaticResource TextFaintBrush}"
+                                       Text="Enter conecta no recomendado&#x0a;F2 AnyDesk  ·  F3 RustDesk  ·  F4 TeamViewer  ·  F5 RDP"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Conectou? -->
+                    <Border x:Name="AttemptBanner" Grid.Row="1" IsVisible="False" Margin="0,14,0,0" Padding="14,12"
+                            CornerRadius="12" Background="{StaticResource Surface2Brush}"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Ellipse x:Name="AttemptDot" Width="8" Height="8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AttemptText" Grid.Column="1" FontSize="13" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <Button Grid.Column="2" Classes="f icon" Width="24" Height="24" Click="DismissBanner_Click"
+                                        ToolTip.Tip="Fechar (Esc)">
+                                    <TextBlock Text="✕" FontSize="11"/>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="AttemptSub" FontSize="12" Margin="17,2,0,10" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextDimBrush}"/>
+                            <Grid x:Name="AttemptButtons" ColumnDefinitions="*,8,*">
+                                <Button x:Name="WorkedButton" Classes="f ghost" HorizontalAlignment="Stretch" Click="Worked_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Path Data="{StaticResource IconCheck}" Width="12" Height="12" Stretch="Uniform"
+                                              Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Sim, conectou" FontSize="12.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TryOtherButton" Grid.Column="2" Classes="f accent" HorizontalAlignment="Stretch"
+                                        Click="TryOther_Click">
+                                    <TextBlock x:Name="TryOtherText" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- ───────── Histórico ───────── -->
+            <Border Grid.Column="2" Classes="panel" Padding="22,20,10,14">
+                <Grid RowDefinitions="Auto,14,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,12,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button x:Name="TabSwitchButton" Classes="f title" Click="TabSwitch_Click"
+                                        ToolTip.Tip="Trocar de aba">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock x:Name="HistoryTitle" FontSize="22" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="330"/>
+                                        <Path x:Name="TabChevron" Data="{StaticResource IconChevronDown}" Width="14" Height="14"
+                                              Stretch="Uniform" Fill="{StaticResource TextDimBrush}" VerticalAlignment="Center"
+                                              Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="NewTabButton" Classes="f icon" Width="30" Height="30" Click="NewTab_Click"
+                                        ToolTip.Tip="Nova aba" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconAdd}" Width="15" Height="15" Stretch="Uniform"
+                                          Fill="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button x:Name="TabMenuButton" Classes="f icon" Width="30" Height="30" Click="TabMenu_Click"
+                                        ToolTip.Tip="Renomear ou excluir esta aba" IsVisible="False" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconMoreHoriz}" Width="15" Height="15" Stretch="Uniform"
+                                          Fill="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock x:Name="HistoryCount" FontSize="12.5" Margin="8,4,0,0" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource TextDimBrush}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="2">
+                            <Button x:Name="ViewButton" Classes="f icon" Height="38" Click="ViewMenu_Click"
+                                    ToolTip.Tip="Exibição: lista ou blocos">
+                                <Path x:Name="ViewIcon" Data="{StaticResource IconList}" Width="17" Height="17" Stretch="Uniform"
+                                      Fill="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+                            <Button x:Name="SortButton" Classes="f icon" Height="38" Click="SortMenu_Click" ToolTip.Tip="Ordenar">
+                                <Path Data="{StaticResource IconSort}" Width="17" Height="17" Stretch="Uniform"
+                                      Fill="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+                            <Button x:Name="ListMenuButton" Classes="f icon" Height="38" Margin="0,0,6,0" Click="ListMenu_Click"
+                                    ToolTip.Tip="Importar ou exportar lista">
+                                <Path Data="{StaticResource IconImportExport}" Width="17" Height="17" Stretch="Uniform"
+                                      Fill="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+                            <TextBox x:Name="SearchBox" Classes="input" Width="200" Height="38" Padding="8,0,10,0" FontSize="13"
+                                     Watermark="Buscar por nome ou ID" TextChanged="SearchBox_TextChanged">
+                                <TextBox.InnerLeftContent>
+                                    <Path Data="{StaticResource IconSearch}" Width="14" Height="14" Stretch="Uniform"
+                                          Margin="12,0,0,0" Fill="{StaticResource TextFaintBrush}"/>
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="HistoryList"/>
+                    </ScrollViewer>
+
+                    <StackPanel x:Name="EmptyState" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                MaxWidth="340" IsVisible="False">
+                        <Image Source="avares://elo/Assets/logo-white.png" Width="72" Height="72" Opacity="0.14"/>
+                        <TextBlock x:Name="EmptyTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   Margin="0,18,0,0"/>
+                        <TextBlock x:Name="EmptyText" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"
+                                   Foreground="{StaticResource TextDimBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ───────── Rodapé ───────── -->
+        <Grid Grid.Row="1" Margin="24,0,24,12" ColumnDefinitions="*,Auto">
+            <StackPanel x:Name="StatusPanel" Orientation="Horizontal" Spacing="6"/>
+            <Button Grid.Column="1" Classes="f" Click="DataFolder_Click" Foreground="{StaticResource TextDimBrush}"
+                    ToolTip.Tip="Abrir a pasta do histórico e das configurações">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{StaticResource IconFolder}" Width="12" Height="12" Stretch="Uniform"
+                          Fill="{StaticResource TextDimBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Pasta de dados" FontSize="12"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- ───────── Aviso (toast) ───────── -->
+        <Border x:Name="Toast" Grid.RowSpan="2" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Margin="0,0,0,46" Padding="16,11" CornerRadius="12" Background="#262B3A" BorderBrush="#343A4D"
+                BorderThickness="1" BoxShadow="0 8 24 0 #88000000" MaxWidth="620">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path x:Name="ToastIcon" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ToastText" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"/>
+                <Button x:Name="ToastAction" Classes="f" Padding="8,3" IsVisible="False" Click="ToastAction_Click"
+                        Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" FontSize="13"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ───────── Balões ───────── -->
+        <Popup x:Name="TabsPopup" Grid.Row="0" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True"
+               Opened="TabsPopup_Opened" Closed="TabsPopup_Closed">
+            <Border Classes="card" Width="300">
+                <StackPanel>
+                    <TextBlock Classes="label" Text="ABAS" Margin="10,6,0,6"/>
+                    <ScrollViewer MaxHeight="340">
+                        <StackPanel x:Name="TabsPanel"/>
+                    </ScrollViewer>
+                    <Border Height="1" Margin="6,4" Background="{StaticResource LineBrush}"/>
+                    <Button Classes="f menu" Click="NewTabFromList_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Path Data="{StaticResource IconAdd}" Width="13" Height="13" Stretch="Uniform"
+                                  Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Nova aba" Foreground="{StaticResource AccentBrush}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="MenuPopup" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="True">
+            <Border Classes="card" Width="290">
+                <StackPanel>
+                    <TextBlock x:Name="MenuTitle" Classes="label" Margin="10,6,0,6"/>
+                    <StackPanel x:Name="MenuPanel"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="EditPopup" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="True"
+               Opened="EditPopup_Opened" KeyDown="EditPopup_KeyDown">
+            <Border Classes="card" Width="330" Padding="18,16">
+                <StackPanel>
+                    <TextBlock Text="Editar acesso" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="EditSubtitle" FontSize="12" Margin="0,2,0,14" FontFamily="{StaticResource Mono}"
+                               Foreground="{StaticResource TextDimBrush}"/>
+                    <TextBlock Classes="label" Text="NOME"/>
+                    <TextBox x:Name="EditNameBox" Classes="input" Watermark="Nome do cliente ou da máquina"/>
+                    <TextBlock Classes="label" Text="ABA" Margin="2,14,0,8"/>
+                    <WrapPanel x:Name="EditGroupsPanel"/>
+                    <TextBox x:Name="EditNewGroupBox" Classes="input" Margin="0,4,0,0" Padding="12,8" FontSize="13"
+                             Watermark="Ou crie uma aba nova"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
+                        <Button Classes="f ghost" Content="Cancelar" Click="EditCancel_Click"/>
+                        <Button Classes="f accent" Content="Salvar" Click="EditSave_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="TabPopup" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True"
+               Opened="TabPopup_Opened" KeyDown="TabPopup_KeyDown">
+            <Border Classes="card" Width="320" Padding="18,16">
+                <StackPanel>
+                    <TextBlock x:Name="TabPopupTitle" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="TabPopupHint" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextDimBrush}"/>
+                    <TextBox x:Name="TabNameBox" Classes="input" Watermark="Nome da aba"/>
+                    <Grid Margin="0,16,0,0" ColumnDefinitions="Auto,*,Auto">
+                        <Button x:Name="TabDeleteButton" Classes="f ghost danger" Content="Excluir aba" Click="TabDelete_Click"/>
+                        <Button Grid.Column="2" Classes="f accent" Content="Salvar" Click="TabSave_Click"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>
