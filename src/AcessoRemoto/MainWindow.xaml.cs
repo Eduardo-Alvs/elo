@@ -36,6 +36,9 @@ public partial class MainWindow : Window
 
     /// <summary>Aba "Todas as abas": lista dos clientes em vez das máquinas.</summary>
     private bool _overview;
+
+    /// <summary>Voltar / avançar entre as abas visitadas.</summary>
+    private readonly TabNavigation _nav = new();
     private HistoryEntry? _editing;
     private string? _editGroup;
     private bool _tabRename;
@@ -78,6 +81,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => CheckClipboard();
         StateChanged += (_, _) => OnStateChanged();
         PreviewKeyDown += Window_PreviewKeyDown;
+        PreviewMouseUp += Window_PreviewMouseUp;
     }
 
     // ───────────────────────── Conexão ─────────────────────────
@@ -331,7 +335,12 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F2) { e.Handled = true; ConnectFromForm(RemoteApp.AnyDesk); }
+        if (e.Key == Key.System && Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey is Key.Left or Key.Right)
+        {
+            e.Handled = true;
+            GoTo(e.SystemKey == Key.Left ? _nav.Back() : _nav.Forward());
+        }
+        else if (e.Key == Key.F2) { e.Handled = true; ConnectFromForm(RemoteApp.AnyDesk); }
         else if (e.Key == Key.F3) { e.Handled = true; ConnectFromForm(RemoteApp.RustDesk); }
         else if (e.Key == Key.F4) { e.Handled = true; ConnectFromForm(RemoteApp.TeamViewer); }
         else if (e.Key == Key.F5) { e.Handled = true; ConnectFromForm(RemoteApp.RDP); }
@@ -438,6 +447,8 @@ public partial class MainWindow : Window
     private void UpdateHistoryHeader()
     {
         bool searching = SearchBox.Text.Trim().Length > 0;
+        _nav.Observe(new TabView(_overview, _overview ? null : _activeGroup));
+        UpdateNavButtons();
         var visible = _view.Cast<HistoryEntry>().ToList();
 
         string Summary(IReadOnlyCollection<HistoryEntry> items, string noun, string plural)
@@ -614,6 +625,37 @@ public partial class MainWindow : Window
             : $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[1][0])}";
     }
 
+    // ───────────────────────── Voltar / avançar ─────────────────────────
+
+    private void UpdateNavButtons()
+    {
+        _nav.Prune(v => v.Group == null || _settings.Groups.Contains(v.Group, StringComparer.OrdinalIgnoreCase));
+        NavBackButton.IsEnabled = _nav.CanGoBack;
+        NavForwardButton.IsEnabled = _nav.CanGoForward;
+        NavBackButton.Opacity = _nav.CanGoBack ? 1 : 0.3;
+        NavForwardButton.Opacity = _nav.CanGoForward ? 1 : 0.3;
+    }
+
+    private void NavBack_Click(object sender, RoutedEventArgs e) => GoTo(_nav.Back());
+    private void NavForward_Click(object sender, RoutedEventArgs e) => GoTo(_nav.Forward());
+
+    private void GoTo(TabView? view)
+    {
+        if (view is not { } v) return;
+        TabsPopup.IsOpen = false;
+        _overview = v.Overview;
+        _activeGroup = v.Group;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        else RefreshHistoryView();
+    }
+
+    private void Window_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        // Botões laterais do mouse (voltar / avançar).
+        if (e.ChangedButton == MouseButton.XButton1) { e.Handled = true; GoTo(_nav.Back()); }
+        else if (e.ChangedButton == MouseButton.XButton2) { e.Handled = true; GoTo(_nav.Forward()); }
+    }
+
     private void OpenGroup(string? group)
     {
         _overview = false;
@@ -759,6 +801,7 @@ public partial class MainWindow : Window
             foreach (var h in _history.Where(h => string.Equals(h.Group, old, StringComparison.OrdinalIgnoreCase)))
                 h.Group = name;
             _activeGroup = name;
+            _nav.Rename(old, name);
             TrySaveSettings();
             SaveHistory();
         }

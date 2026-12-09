@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         Opened += (_, _) => { IdBox.Focus(); CheckClipboard(); };
         Activated += (_, _) => CheckClipboard();
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, Window_PointerReleased, RoutingStrategies.Tunnel);
     }
 
     // ───────────────────────── Captura (--screenshot) ─────────────────────────
@@ -334,6 +335,12 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Left or Key.Right)
+        {
+            e.Handled = true;
+            GoTo(e.Key == Key.Left ? _nav.Back() : _nav.Forward());
+            return;
+        }
         switch (e.Key)
         {
             case Key.F2: e.Handled = true; ConnectFromForm(RemoteApp.AnyDesk); break;
@@ -457,6 +464,8 @@ public partial class MainWindow : Window
     private void UpdateHistoryHeader()
     {
         bool searching = Search.Length > 0;
+        _nav.Observe(new TabView(_overview, _overview ? null : _activeGroup));
+        UpdateNavButtons();
 
         string Summary(IReadOnlyCollection<HistoryEntry> items, string noun, string plural)
         {
@@ -531,6 +540,36 @@ public partial class MainWindow : Window
 
     /// <summary>Aba "Todas as abas": lista dos clientes em vez das máquinas.</summary>
     private bool _overview;
+
+    /// <summary>Voltar / avançar entre as abas visitadas.</summary>
+    private readonly TabNavigation _nav = new();
+
+    private void UpdateNavButtons()
+    {
+        _nav.Prune(v => v.Group == null || _settings.Groups.Contains(v.Group, StringComparer.OrdinalIgnoreCase));
+        NavBackButton.IsEnabled = _nav.CanGoBack;
+        NavForwardButton.IsEnabled = _nav.CanGoForward;
+    }
+
+    private void NavBack_Click(object? sender, RoutedEventArgs e) => GoTo(_nav.Back());
+    private void NavForward_Click(object? sender, RoutedEventArgs e) => GoTo(_nav.Forward());
+
+    private void GoTo(TabView? view)
+    {
+        if (view is not { } v) return;
+        TabsPopup.IsOpen = false;
+        _overview = v.Overview;
+        _activeGroup = v.Group;
+        if (Search.Length > 0) SearchBox.Text = "";
+        else RefreshHistoryView();
+    }
+
+    private void Window_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        // Botões laterais do mouse (voltar / avançar).
+        if (e.InitialPressMouseButton == MouseButton.XButton1) { e.Handled = true; GoTo(_nav.Back()); }
+        else if (e.InitialPressMouseButton == MouseButton.XButton2) { e.Handled = true; GoTo(_nav.Forward()); }
+    }
 
     private static readonly Color[] ClientColors =
     {
@@ -743,6 +782,7 @@ public partial class MainWindow : Window
             foreach (var h in _history.Where(h => string.Equals(h.Group, old, StringComparison.OrdinalIgnoreCase)))
                 h.Group = name;
             _activeGroup = name;
+            _nav.Rename(old, name);
             TrySaveSettings();
             SaveHistory();
         }

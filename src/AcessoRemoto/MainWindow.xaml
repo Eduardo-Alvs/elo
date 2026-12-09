@@ -683,6 +683,12 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Grid.ColumnSpan="2">
                                 <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="NavBackButton" Style="{StaticResource IconButton}" Content="&#xE76B;"
+                                            FontSize="12" Width="28" Height="30" Margin="-6,2,0,0" Click="NavBack_Click"
+                                            IsEnabled="False" Opacity="0.3" ToolTip="Voltar para a aba anterior (Alt+←)"/>
+                                    <Button x:Name="NavForwardButton" Style="{StaticResource IconButton}" Content="&#xE76C;"
+                                            FontSize="12" Width="28" Height="30" Margin="0,2,6,0" Click="NavForward_Click"
+                                            IsEnabled="False" Opacity="0.3" ToolTip="Avançar (Alt+→)"/>
                                     <Button x:Name="TabSwitchButton" Style="{StaticResource TitleButton}"
                                             Click="TabSwitch_Click" ToolTip="Trocar de aba">
                                         <StackPanel Orientation="Horizontal">
