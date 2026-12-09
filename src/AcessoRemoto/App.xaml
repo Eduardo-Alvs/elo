@@ -20,6 +20,10 @@
         <SolidColorBrush x:Key="RustBrush" Color="#2F7BFF"/>
         <SolidColorBrush x:Key="AnyTintBrush" Color="#2BEF4A41"/>
         <SolidColorBrush x:Key="RustTintBrush" Color="#2B2F7BFF"/>
+        <SolidColorBrush x:Key="TvBrush" Color="#22B8F0"/>
+        <SolidColorBrush x:Key="TvTintBrush" Color="#2B22B8F0"/>
+        <SolidColorBrush x:Key="RdpBrush" Color="#A07CFF"/>
+        <SolidColorBrush x:Key="RdpTintBrush" Color="#2B8B5CF6"/>
 
         <LinearGradientBrush x:Key="AnyGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#F6625A" Offset="0"/>
@@ -28,6 +32,14 @@
         <LinearGradientBrush x:Key="RustGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#4A8DFF" Offset="0"/>
             <GradientStop Color="#1650D8" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="TvGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2CC3F5" Offset="0"/>
+            <GradientStop Color="#0A7CC2" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RdpGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#9D74FA" Offset="0"/>
+            <GradientStop Color="#6526D6" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="LogoGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#F2544B" Offset="0"/>

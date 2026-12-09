@@ -25,9 +25,11 @@ public partial class MainWindow : Window
 
     private RemoteApp _recommended = RemoteApp.AnyDesk;
     private Attempt? _lastAttempt;
+    private readonly HashSet<RemoteApp> _tried = new();
     private (HistoryEntry Entry, int Index)? _lastRemoved;
     private Action? _toastAction;
     private string? _dismissedClip;
+    private string? _autoName;
 
     private sealed record Attempt(string Id, string Name, string? Password, RemoteApp App);
 
@@ -59,15 +61,23 @@ public partial class MainWindow : Window
 
     // ───────────────────────── Conexão ─────────────────────────
 
-    private void AnyDesk_Click(object sender, RoutedEventArgs e) => ConnectFromForm(RemoteApp.AnyDesk);
-    private void RustDesk_Click(object sender, RoutedEventArgs e) => ConnectFromForm(RemoteApp.RustDesk);
+    private void AppButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppOf(sender) is { } app) ConnectFromForm(app);
+    }
+
+    private static RemoteApp? AppOf(object sender)
+    {
+        var raw = (sender as Button)?.CommandParameter ?? (sender as FrameworkElement)?.Tag;
+        return raw is string s && Enum.TryParse<RemoteApp>(s, out var app) ? app : null;
+    }
 
     private void ConnectFromForm(RemoteApp app)
     {
         var id = IdFormat.Normalize(IdBox.Text);
         if (!IdFormat.IsValid(id))
         {
-            ShowToast(id.Length == 0 ? "Informe o ID do cliente." : "ID inválido. Use apenas letras, números, @ . _ -",
+            ShowToast(id.Length == 0 ? "Informe o ID ou o endereço do cliente." : "ID inválido. Use apenas letras, números, @ . _ : -",
                 error: true);
             IdBox.Focus();
             IdBox.SelectAll();
@@ -82,6 +92,13 @@ public partial class MainWindow : Window
     {
         var exe = EnsureExecutable(attempt.App);
         if (exe == null) return;
+
+        if (!attempt.App.Accepts(attempt.Id))
+        {
+            ShowToast(attempt.App == RemoteApp.RDP
+                ? "RDP precisa de um IP ou nome de rede (ex.: 192.168.0.10). Tentando mesmo assim."
+                : $"Isso parece um endereço de rede; o {attempt.App} usa ID. Tentando mesmo assim.", error: true);
+        }
 
         try
         {
@@ -112,15 +129,20 @@ public partial class MainWindow : Window
         entry.Count++;
         SaveHistory();
 
+        if (_lastAttempt == null || !_lastAttempt.Id.Equals(attempt.Id, StringComparison.OrdinalIgnoreCase))
+            _tried.Clear();
+        _tried.Add(attempt.App);
         _lastAttempt = attempt;
         ShowAttemptBanner(attempt, entry);
+        if (attempt.App == RemoteApp.RDP && attempt.Password != null)
+            ShowToast("No RDP, usuário e senha são digitados na janela do Windows.");
         UpdateRecommendation();
         HistoryList.ScrollIntoView(entry);
     }
 
     private string? EnsureExecutable(RemoteApp app)
     {
-        var path = app == RemoteApp.AnyDesk ? _settings.AnyDeskPath : _settings.RustDeskPath;
+        var path = _settings.GetPath(app);
         if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
 
         path = RemoteLauncher.Detect(app);
@@ -137,13 +159,45 @@ public partial class MainWindow : Window
 
     private void ShowAttemptBanner(Attempt attempt, HistoryEntry entry)
     {
-        var other = Other(attempt.App);
         AttemptDot.Fill = BrushFor(attempt.App);
         AttemptText.Text = $"Abrindo {attempt.App} → {IdFormat.Pretty(attempt.Id)}" +
                            (string.IsNullOrWhiteSpace(entry.Name) ? "" : $"  ({entry.Name})");
-        TryOtherText.Text = $"Não, tentar {other}";
+
+        var next = NextCandidate(attempt.Id);
+        TryOtherButton.Tag = next?.ToString();
+        TryOtherButton.Visibility = next != null ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(WorkedButton, next != null ? 1 : 3);
+        TryOtherText.Text = $"Não, tentar {next}";
+        AttemptSub.Text = attempt.App == RemoteApp.RDP
+            ? "Entre com usuário e senha na janela do Windows. Conectou?"
+            : "A janela da sessão abre no próprio aplicativo. Conectou?";
+
         AttemptBanner.Visibility = Visibility.Visible;
+        ShortcutsText.Visibility = Visibility.Collapsed;
+        IntroText.Visibility = Visibility.Collapsed;
         AttemptBanner.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+    }
+
+    private void HideAttemptBanner()
+    {
+        AttemptBanner.Visibility = Visibility.Collapsed;
+        ShortcutsText.Visibility = Visibility.Visible;
+        IntroText.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Próximo app compatível e instalado que ainda não foi tentado para este ID.</summary>
+    private RemoteApp? NextCandidate(string id)
+    {
+        var order = IdFormat.IsAddress(id) ? new[] { RemoteApp.RDP } : RemoteApps.ById;
+        foreach (var app in order)
+            if (!_tried.Contains(app) && IsAvailable(app)) return app;
+        return null;
+    }
+
+    private bool IsAvailable(RemoteApp app)
+    {
+        var path = _settings.GetPath(app);
+        return !string.IsNullOrEmpty(path) && File.Exists(path);
     }
 
     private void Worked_Click(object sender, RoutedEventArgs e)
@@ -156,15 +210,15 @@ public partial class MainWindow : Window
             entry.Confirmed = true;
             SaveHistory();
         }
-        AttemptBanner.Visibility = Visibility.Collapsed;
+        HideAttemptBanner();
         ShowToast($"Anotado: {IdFormat.Pretty(_lastAttempt.Id)} usa {_lastAttempt.App}.", icon: "\uE73E");
         UpdateRecommendation();
     }
 
     private void TryOther_Click(object sender, RoutedEventArgs e)
     {
-        if (_lastAttempt == null) return;
-        Connect(_lastAttempt with { App = Other(_lastAttempt.App) });
+        if (_lastAttempt == null || AppOf(TryOtherButton) is not { } next) return;
+        Connect(_lastAttempt with { App = next });
     }
 
     // ───────────────────────── Formulário ─────────────────────────
@@ -187,7 +241,17 @@ public partial class MainWindow : Window
             HintText.Text = entry.Confirmed
                 ? $"{entry.DisplayName}: funciona no {entry.App} (confirmado)."
                 : $"{entry.DisplayName}: último acesso tentado pelo {entry.App}.";
-            if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Text = entry.Name;
+            if (string.IsNullOrWhiteSpace(NameBox.Text) || NameBox.Text == _autoName)
+            {
+                NameBox.Text = entry.Name;
+                _autoName = entry.Name;
+            }
+        }
+        else if (IdFormat.IsAddress(id))
+        {
+            _recommended = RemoteApp.RDP;
+            HintDot.Fill = BrushFor(RemoteApp.RDP);
+            HintText.Text = "Endereço de rede detectado: use a Área de Trabalho Remota (RDP).";
         }
         else if (id.Contains("@ad", StringComparison.OrdinalIgnoreCase))
         {
@@ -199,28 +263,37 @@ public partial class MainWindow : Window
         {
             _recommended = MostUsedApp();
             HintDot.Fill = (Brush)FindResource("AccentBrush");
-            HintText.Text = $"ID novo. Tente o {_recommended}; se não conectar, use o outro.";
+            HintText.Text = $"ID novo. Tente o {_recommended}; se não conectar, tente o próximo.";
         }
         else
         {
             _recommended = MostUsedApp();
             HintDot.Fill = (Brush)FindResource("TextFaintBrush");
-            HintText.Text = "Digite ou cole o ID para começar.";
+            HintText.Text = "Digite ou cole o ID (ou IP, para RDP).";
+        }
+
+        if (entry == null && _autoName != null && NameBox.Text == _autoName)
+        {
+            NameBox.Text = "";
+            _autoName = null;
         }
 
         bool show = id.Length > 0;
-        AnyRec.Visibility = show && _recommended == RemoteApp.AnyDesk ? Visibility.Visible : Visibility.Collapsed;
-        RustRec.Visibility = show && _recommended == RemoteApp.RustDesk ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (app, badge) in new[] { (RemoteApp.AnyDesk, AnyRec), (RemoteApp.RustDesk, RustRec),
+                                             (RemoteApp.TeamViewer, TvRec), (RemoteApp.RDP, RdpRec) })
+            badge.Visibility = show && _recommended == app ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>App por ID mais usado (priorizando os confirmados) e instalado; AnyDesk por padrão.</summary>
     private RemoteApp MostUsedApp()
     {
-        var pool = _history.Where(h => h.Confirmed).ToList();
-        if (pool.Count == 0) pool = _history.ToList();
-        if (pool.Count == 0) return RemoteApp.AnyDesk;
-        return pool.Count(h => h.App == RemoteApp.RustDesk) > pool.Count(h => h.App == RemoteApp.AnyDesk)
-            ? RemoteApp.RustDesk
-            : RemoteApp.AnyDesk;
+        var pool = _history.Where(h => h.Confirmed && h.App != RemoteApp.RDP).ToList();
+        if (pool.Count == 0) pool = _history.Where(h => h.App != RemoteApp.RDP).ToList();
+        var ranked = RemoteApps.ById
+            .Where(IsAvailable)
+            .OrderByDescending(a => pool.Count(h => h.App == a))
+            .ToList();
+        return ranked.Count > 0 ? ranked[0] : RemoteApp.AnyDesk;
     }
 
     private void Field_KeyDown(object sender, KeyEventArgs e)
@@ -236,10 +309,12 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F2) { e.Handled = true; ConnectFromForm(RemoteApp.AnyDesk); }
         else if (e.Key == Key.F3) { e.Handled = true; ConnectFromForm(RemoteApp.RustDesk); }
+        else if (e.Key == Key.F4) { e.Handled = true; ConnectFromForm(RemoteApp.TeamViewer); }
+        else if (e.Key == Key.F5) { e.Handled = true; ConnectFromForm(RemoteApp.RDP); }
         else if (e.Key == Key.Escape && AttemptBanner.Visibility == Visibility.Visible)
         {
             e.Handled = true;
-            AttemptBanner.Visibility = Visibility.Collapsed;
+            HideAttemptBanner();
         }
     }
 
@@ -299,7 +374,11 @@ public partial class MainWindow : Window
 
     private void FillForm(string id, bool keepName, string? name = null)
     {
-        if (!keepName) NameBox.Text = name ?? "";
+        if (!keepName)
+        {
+            NameBox.Text = name ?? "";
+            _autoName = string.IsNullOrEmpty(name) ? null : name;
+        }
         PasswordBox.Password = "";
         IdBox.Text = IdFormat.Pretty(id);
         IdBox.CaretIndex = IdBox.Text.Length;
@@ -319,7 +398,8 @@ public partial class MainWindow : Window
         var qId = IdFormat.Normalize(q);
         return h.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
                || h.RemoteId.Contains(qId, StringComparison.OrdinalIgnoreCase)
-               || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase);
+               || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
+               || h.RemoteId.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -331,10 +411,13 @@ public partial class MainWindow : Window
     private void UpdateHistoryHeader()
     {
         int total = _history.Count;
-        int any = _history.Count(h => h.App == RemoteApp.AnyDesk);
+        var perApp = RemoteApps.All
+            .Select(a => (App: a, N: _history.Count(h => h.App == a)))
+            .Where(x => x.N > 0)
+            .Select(x => $"{x.N} {x.App}");
         HistoryCount.Text = total == 0
             ? "Nenhum cliente salvo"
-            : $"{total} {(total == 1 ? "cliente" : "clientes")}  ·  {any} AnyDesk  ·  {total - any} RustDesk";
+            : string.Join("  ·  ", perApp.Prepend($"{total} {(total == 1 ? "cliente" : "clientes")}"));
 
         bool searching = SearchBox.Text.Trim().Length > 0;
         bool empty = _view.IsEmpty;
@@ -381,14 +464,10 @@ public partial class MainWindow : Window
 
     private static HistoryEntry? EntryOf(object sender) => (sender as FrameworkElement)?.Tag as HistoryEntry;
 
-    private void RowAnyDesk_Click(object sender, RoutedEventArgs e)
+    private void RowApp_Click(object sender, RoutedEventArgs e)
     {
-        if (EntryOf(sender) is { } h) Connect(new Attempt(h.RemoteId, h.Name, null, RemoteApp.AnyDesk));
-    }
-
-    private void RowRustDesk_Click(object sender, RoutedEventArgs e)
-    {
-        if (EntryOf(sender) is { } h) Connect(new Attempt(h.RemoteId, h.Name, null, RemoteApp.RustDesk));
+        if (EntryOf(sender) is { } h && AppOf(sender) is { } app)
+            Connect(new Attempt(h.RemoteId, h.Name, null, app));
     }
 
     private void RowCopy_Click(object sender, RoutedEventArgs e)
@@ -433,15 +512,11 @@ public partial class MainWindow : Window
 
     private void DetectApps()
     {
-        foreach (var app in new[] { RemoteApp.AnyDesk, RemoteApp.RustDesk })
+        foreach (var app in RemoteApps.ById)
         {
-            var current = app == RemoteApp.AnyDesk ? _settings.AnyDeskPath : _settings.RustDeskPath;
+            var current = _settings.GetPath(app);
             if (string.IsNullOrEmpty(current) || !File.Exists(current))
-            {
-                var found = RemoteLauncher.Detect(app);
-                if (app == RemoteApp.AnyDesk) _settings.AnyDeskPath = found;
-                else _settings.RustDeskPath = found;
-            }
+                _settings.SetPath(app, RemoteLauncher.Detect(app));
         }
         TrySaveSettings();
         UpdateFooter();
@@ -449,8 +524,7 @@ public partial class MainWindow : Window
 
     private void SetPath(RemoteApp app, string path)
     {
-        if (app == RemoteApp.AnyDesk) _settings.AnyDeskPath = path;
-        else _settings.RustDeskPath = path;
+        _settings.SetPath(app, path);
         TrySaveSettings();
         UpdateFooter();
     }
@@ -462,23 +536,27 @@ public partial class MainWindow : Window
 
     private void UpdateFooter()
     {
-        SetStatus(AnyStatus, AnyStatusDot, AnyStatusText, RemoteApp.AnyDesk, _settings.AnyDeskPath);
-        SetStatus(RustStatus, RustStatusDot, RustStatusText, RemoteApp.RustDesk, _settings.RustDeskPath);
+        SetStatus(AnyStatus, AnyStatusDot, AnyStatusText, RemoteApp.AnyDesk);
+        SetStatus(RustStatus, RustStatusDot, RustStatusText, RemoteApp.RustDesk);
+        SetStatus(TvStatus, TvStatusDot, TvStatusText, RemoteApp.TeamViewer);
+        SetStatus(RdpStatus, RdpStatusDot, RdpStatusText, RemoteApp.RDP);
     }
 
-    private void SetStatus(Button button, System.Windows.Shapes.Ellipse dot, TextBlock text, RemoteApp app, string? path)
+    private void SetStatus(Button button, System.Windows.Shapes.Ellipse dot, TextBlock text, RemoteApp app)
     {
-        bool ok = !string.IsNullOrEmpty(path) && File.Exists(path);
+        var path = _settings.GetPath(app);
+        bool ok = IsAvailable(app);
         dot.Fill = (Brush)FindResource(ok ? "SuccessBrush" : "DangerBrush");
-        text.Text = ok ? $"{app} pronto" : $"{app} não encontrado — clique para localizar";
-        button.ToolTip = ok ? $"{path}\nClique para escolher outro executável." : "Clique para localizar o executável.";
+        text.Text = ok ? $"{app} pronto" : $"{app} não encontrado";
+        button.IsHitTestVisible = app != RemoteApp.RDP;
+        button.ToolTip = app == RemoteApp.RDP
+            ? "Área de Trabalho Remota do Windows (mstsc)"
+            : ok ? $"{path}\nClique para escolher outro executável." : "Clique para localizar o executável.";
     }
 
-    private void AnyStatus_Click(object sender, RoutedEventArgs e) => ChooseExecutable(RemoteApp.AnyDesk);
-    private void RustStatus_Click(object sender, RoutedEventArgs e) => ChooseExecutable(RemoteApp.RustDesk);
-
-    private void ChooseExecutable(RemoteApp app)
+    private void Status_Click(object sender, RoutedEventArgs e)
     {
+        if (AppOf(sender) is not { } app || app == RemoteApp.RDP) return;
         var path = BrowseExecutable(app);
         if (path == null) return;
         SetPath(app, path);
@@ -491,7 +569,12 @@ public partial class MainWindow : Window
         {
             Title = $"Localize o executável do {app}",
             Filter = $"{app} (*.exe)|*.exe",
-            FileName = app == RemoteApp.AnyDesk ? "AnyDesk.exe" : "rustdesk.exe",
+            FileName = app switch
+            {
+                RemoteApp.AnyDesk => "AnyDesk.exe",
+                RemoteApp.RustDesk => "rustdesk.exe",
+                _ => "TeamViewer.exe",
+            },
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
@@ -555,7 +638,11 @@ public partial class MainWindow : Window
 
     // ───────────────────────── Util ─────────────────────────
 
-    private static RemoteApp Other(RemoteApp app) => app == RemoteApp.AnyDesk ? RemoteApp.RustDesk : RemoteApp.AnyDesk;
-
-    private Brush BrushFor(RemoteApp app) => (Brush)FindResource(app == RemoteApp.AnyDesk ? "AnyBrush" : "RustBrush");
+    private Brush BrushFor(RemoteApp app) => (Brush)FindResource(app switch
+    {
+        RemoteApp.AnyDesk => "AnyBrush",
+        RemoteApp.RustDesk => "RustBrush",
+        RemoteApp.TeamViewer => "TvBrush",
+        _ => "RdpBrush",
+    });
 }
