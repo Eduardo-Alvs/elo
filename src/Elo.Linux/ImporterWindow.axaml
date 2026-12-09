@@ -183,7 +183,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="s:ImportItem">
                             <Border Classes="irow" Classes.sel="{Binding Selected}">
-                                <Grid ColumnDefinitions="Auto,Auto,*,190,Auto">
+                                <Grid ColumnDefinitions="Auto,Auto,*,180,140">
                                     <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Center"/>
                                     <c:AppLogo Grid.Column="1" App="{Binding App}" Width="32" Height="32" CornerRadius="8"
                                                Margin="4,0,12,0" VerticalAlignment="Center"/>
@@ -196,7 +196,7 @@
                                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <Border Grid.Column="4" Classes="client" Classes.has="{Binding HasClient}"
-                                            MinWidth="96" MaxWidth="170" VerticalAlignment="Center" Margin="10,0,0,0">
+                                            MinWidth="96" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                                         <TextBlock Text="{Binding ClientText}" FontSize="12" TextAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </Border>
@@ -210,16 +210,26 @@
 
                 <Border Grid.Row="3" Classes="panel" CornerRadius="12" Margin="0,8,0,0" Padding="14,12">
                     <StackPanel>
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                             <TextBlock x:Name="SelectedText" Text="0 marcadas" FontSize="13" FontWeight="SemiBold"
                                        VerticalAlignment="Center" MinWidth="96"/>
                             <TextBox x:Name="ClientBox" Grid.Column="1" Classes="input" Padding="12,8" Margin="10,0"
-                                     Watermark="Nome do cliente (ex.: Padaria Central)" KeyDown="ClientBox_KeyDown"/>
-                            <Button x:Name="AssignButton" Grid.Column="2" Classes="f accent" Height="38" Click="AssignClient_Click"
+                                     Watermark="Nome do cliente (ex.: Santa Maria)" KeyDown="ClientBox_KeyDown"/>
+                            <Button x:Name="CreateClientButton" Grid.Column="2" Classes="f ghost" Height="38" Margin="0,0,8,0"
+                                    Click="CreateClient_Click" ToolTip.Tip="Cria o cliente agora; depois marque as máquinas e clique nele">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Path Data="{StaticResource IconAdd}" Width="11" Height="11" Stretch="Uniform"
+                                          Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Criar cliente"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="AssignButton" Grid.Column="3" Classes="f accent" Height="38" Click="AssignClient_Click"
                                     Content="Definir cliente"/>
-                            <Button Grid.Column="3" Classes="f ghost" Height="38" Margin="8,0,0,0" Click="ClearClient_Click"
+                            <Button Grid.Column="4" Classes="f ghost" Height="38" Margin="8,0,0,0" Click="ClearClient_Click"
                                     Content="Tirar cliente"/>
                         </Grid>
+                        <TextBlock x:Name="HintText" FontSize="12.5" Margin="2,10,0,0" TextWrapping="Wrap"
+                                   Foreground="{StaticResource AccentBrush}" IsVisible="False"/>
                         <WrapPanel x:Name="ClientChips" Margin="0,10,0,-6"/>
                     </StackPanel>
                 </Border>

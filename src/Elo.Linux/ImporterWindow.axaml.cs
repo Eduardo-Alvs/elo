@@ -186,6 +186,7 @@ public partial class ImporterWindow : Window
 
         int selected = _items.Count(i => i.Selected && Eligible(i));
         SelectedText.Text = Plural(selected, "marcada", "marcadas");
+        HintText.IsVisible = false;
         SelectAllBox.IsChecked = _visible.Count > 0 && _visible.All(i => i.Selected) ? true
                                : _visible.Any(i => i.Selected) ? null : false;
         EmptyText.IsVisible = _page == Page.Clients && _visible.Count == 0;
@@ -343,7 +344,11 @@ public partial class ImporterWindow : Window
             int n = _items.Count(i => string.Equals(i.Client, name, StringComparison.CurrentCultureIgnoreCase));
             var chip = new Button { Classes = { "f", "chip" }, Content = n > 0 ? $"{name}  ·  {n}" : name };
             ToolTip.SetTip(chip, "Usar este cliente");
-            chip.Click += (_, _) => { ClientBox.Text = name; AssignClient(); };
+            chip.Click += (_, _) =>
+            {
+                if (_items.Any(i => i.Selected && Eligible(i))) { ClientBox.Text = name; AssignClient(); }
+                else ShowHint($"Marque as máquinas de \"{name}\" e clique no cliente de novo.");
+            };
             ClientChips.Children.Add(chip);
         }
         ClientChips.IsVisible = names.Count > 0;
@@ -363,12 +368,31 @@ public partial class ImporterWindow : Window
 
     private void AssignClient_Click(object? sender, RoutedEventArgs e) => AssignClient();
 
+    private void CreateClient_Click(object? sender, RoutedEventArgs e) => CreateClient();
+
+    /// <summary>Cria o cliente (chip) sem precisar ter máquinas marcadas.</summary>
+    private void CreateClient()
+    {
+        var name = (ClientBox.Text ?? "").Trim();
+        if (name.Length == 0) { ClientBox.Focus(); ShowHint("Escreva o nome do cliente."); return; }
+        if (!_clients.Any(c => c.Equals(name, StringComparison.CurrentCultureIgnoreCase))) _clients.Add(name);
+        ClientBox.Text = "";
+        BuildClientChips();
+        ShowHint($"\"{name}\" criado. Marque as máquinas e clique no cliente.");
+    }
+
+    private void ShowHint(string text)
+    {
+        HintText.Text = text;
+        HintText.IsVisible = true;
+    }
+
     private void AssignClient()
     {
         var name = (ClientBox.Text ?? "").Trim();
         if (name.Length == 0) { ClientBox.Focus(); return; }
         var marked = _items.Where(i => i.Selected && Eligible(i)).ToList();
-        if (marked.Count == 0) { SelectedText.Text = "Marque antes"; return; }
+        if (marked.Count == 0) { CreateClient(); return; }
         name = _clients.Concat(_items.Select(i => i.Client).OfType<string>())
                        .FirstOrDefault(c => c.Equals(name, StringComparison.CurrentCultureIgnoreCase)) ?? name;
         foreach (var i in marked) { i.Client = name; i.Selected = false; }

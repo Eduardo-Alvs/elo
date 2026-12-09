@@ -168,8 +168,8 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="180"/>
+                        <ColumnDefinition Width="140"/>
                     </Grid.ColumnDefinitions>
                     <CheckBox Style="{StaticResource Check}" IsChecked="{Binding Selected, Mode=TwoWay}"
                               VerticalAlignment="Center"/>
@@ -179,12 +179,13 @@
                              Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Tag="Nome da máquina" VerticalAlignment="Center" Margin="0,0,14,0"/>
                     <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="13"/>
+                        <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="14"
+                                   FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
                         <TextBlock Text="{Binding Details}" FontSize="11" Foreground="{StaticResource TextFaintBrush}"
                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <Border x:Name="client" Grid.Column="4" CornerRadius="12" Padding="10,4" MinWidth="96" MaxWidth="170"
-                            Background="{StaticResource Surface2Brush}" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Border x:Name="client" Grid.Column="4" CornerRadius="12" Padding="10,4" MinWidth="96"
+                            HorizontalAlignment="Right" Background="{StaticResource Surface2Brush}" VerticalAlignment="Center" Margin="10,0,0,0">
                         <TextBlock x:Name="clientText" Text="{Binding ClientText}" FontSize="12" TextAlignment="Center"
                                    TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextFaintBrush}"/>
                     </Border>
@@ -322,6 +323,7 @@
 
                     <ListBox x:Name="ItemsList" Grid.Row="2" ItemTemplate="{StaticResource ImportRow}"
                              ItemContainerStyle="{StaticResource RowItem}" Background="Transparent" BorderThickness="0"
+                             Foreground="{StaticResource TextBrush}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              VirtualizingPanel.ScrollUnit="Pixel" Padding="0"/>
@@ -339,19 +341,31 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="SelectedText" Text="0 marcadas" FontSize="13" FontWeight="SemiBold"
                                            VerticalAlignment="Center" MinWidth="96"/>
                                 <TextBox x:Name="ClientBox" Grid.Column="1" Style="{StaticResource Input}" Height="36"
-                                         FontSize="13.5" Margin="10,0" Tag="Nome do cliente (ex.: Padaria Central)"
+                                         FontSize="13.5" Margin="10,0" Tag="Nome do cliente (ex.: Santa Maria)"
                                          KeyDown="ClientBox_KeyDown"/>
-                                <Button x:Name="AssignButton" Grid.Column="2" Style="{StaticResource BigButton}" Height="36" FontSize="13"
+                                <Button x:Name="CreateClientButton" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                        Height="36" Padding="12,0" Margin="0,0,8,0" Click="CreateClient_Click"
+                                        ToolTip="Cria o cliente agora; depois marque as máquinas e clique nele">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource Icons}" FontSize="11"
+                                                   VerticalAlignment="Center" Margin="0,1,7,0" Foreground="{StaticResource AccentBrush}"/>
+                                        <TextBlock Text="Criar cliente"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="AssignButton" Grid.Column="3" Style="{StaticResource BigButton}" Height="36" FontSize="13"
                                         Background="{StaticResource AccentBrush}" Click="AssignClient_Click">
                                     <TextBlock Text="Definir cliente" Margin="16,0"/>
                                 </Button>
-                                <Button Grid.Column="3" Style="{StaticResource GhostButton}" Content="Tirar cliente"
-                                        Padding="14,8" Margin="8,0,0,0" Click="ClearClient_Click"/>
+                                <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="Tirar cliente"
+                                        Height="36" Padding="12,0" Margin="8,0,0,0" Click="ClearClient_Click"/>
                             </Grid>
+                            <TextBlock x:Name="HintText" FontSize="12.5" Margin="2,10,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AccentBrush}" Visibility="Collapsed"/>
                             <WrapPanel x:Name="ClientChips" Margin="0,10,0,-6"/>
                         </StackPanel>
                     </Border>
