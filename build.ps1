@@ -6,7 +6,7 @@
 # ("Elo-Setup-*" abre o instalador; "Elo-Importador-*" abre o Importador).
 # Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.5.0] [-Arch x64,x86,arm64]
 param(
-    [string]$Version = "1.7.0",
+    [string]$Version = "1.7.1",
     [string[]]$Arch = @("x64", "x86", "arm64")
 )
 $ErrorActionPreference = "Stop"

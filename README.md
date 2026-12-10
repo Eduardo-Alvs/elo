@@ -239,13 +239,13 @@ Pré-requisito: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 # Gera em dist\ o instalador, o executável portátil e o Importador para x64, x86 e ARM64
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.7.0
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.7.1
 
 # Só uma arquitetura
 powershell -ExecutionPolicy Bypass -File build.ps1 -Arch x64
 
 # Linux: compila no Windows e empacota no WSL (AppImage, .deb e .tar.gz para x64 e ARM64)
-powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.7.0
+powershell -ExecutionPolicy Bypass -File build-linux.ps1 -Version 1.7.1
 ```
 
 ```text

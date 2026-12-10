@@ -9,8 +9,11 @@ namespace AcessoRemoto;
 /// <summary>Janela pequena que pede a senha do pacote .elo (com confirmação ao criar).</summary>
 public static class PasswordPrompt
 {
-    /// <summary>A senha digitada, ou null se cancelou.</summary>
-    public static async Task<string?> Ask(Window owner, string title, string message, bool confirm, string okText, string? skipText = null)
+    /// <summary>
+    /// A senha digitada; "" se escolheu o botão <paramref name="skipText"/> (seguir sem senhas);
+    /// null se cancelou (fechar, Esc ou Cancelar).
+    /// </summary>
+    public static async Task<string?> Ask(Window owner, string title, string message, bool confirm, string okText, string skipText)
     {
         string? result = null;
         var panel = new StackPanel { Margin = new Thickness(24, 22) };
@@ -30,16 +33,17 @@ public static class PasswordPrompt
         panel.Children.Add(error);
 
         var ok = new Button { Classes = { "f", "accent" }, Content = okText, IsDefault = true };
-        var cancel = new Button { Classes = { "f", "ghost" }, Content = skipText ?? "Cancelar" };
+        var cancel = new Button { Classes = { "f", "ghost" }, Content = "Cancelar" };
+        var skip = new Button { Classes = { "f", "ghost" }, Content = skipText };
         panel.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 12, 0, 0), Children = { cancel, ok },
+            Margin = new Thickness(0, 12, 0, 0), Children = { cancel, skip, ok },
         });
 
         var dialog = new Window
         {
-            Title = title, Width = 420, SizeToContent = SizeToContent.Height, CanResize = false,
+            Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel,
         };
 
@@ -52,6 +56,7 @@ public static class PasswordPrompt
             dialog.Close();
         };
         cancel.Click += (_, _) => dialog.Close();
+        skip.Click += (_, _) => { result = ""; dialog.Close(); };
         dialog.KeyDown += (_, e) => { if (e.Key == Key.Escape) dialog.Close(); };
         dialog.Opened += (_, _) => first.Focus();
         await dialog.ShowDialog(owner);

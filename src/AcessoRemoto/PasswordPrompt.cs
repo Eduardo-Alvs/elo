@@ -8,14 +8,17 @@ namespace AcessoRemoto;
 /// <summary>Janela pequena que pede a senha do pacote .elo (com confirmação ao criar).</summary>
 public static class PasswordPrompt
 {
-    /// <summary>A senha digitada, ou null se cancelou.</summary>
-    public static string? Ask(Window owner, string title, string message, bool confirm, string okText, string? skipText = null)
+    /// <summary>
+    /// A senha digitada; "" se escolheu o botão <paramref name="skipText"/> (seguir sem senhas);
+    /// null se cancelou (fechar, Esc ou Cancelar).
+    /// </summary>
+    public static string? Ask(Window owner, string title, string message, bool confirm, string okText, string skipText)
     {
         string? result = null;
         var res = Application.Current.Resources;
         var w = new Window
         {
-            Owner = owner, Title = title, Width = 380, SizeToContent = SizeToContent.Height,
+            Owner = owner, Title = title, Width = 500, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
             WindowStyle = WindowStyle.ToolWindow, ShowInTaskbar = false,
             Background = (Brush)res["SurfaceBrush"],
@@ -45,16 +48,19 @@ public static class PasswordPrompt
         panel.Children.Add(error);
 
         var buttons = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-        buttons.ColumnDefinitions.Add(new ColumnDefinition());
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition());
-        var cancel = new Button { Style = (Style)res["GhostButton"], Content = skipText ?? "Cancelar", Padding = new Thickness(8) };
+        foreach (var width in new[] { 1.0, 0, 1.7, 0, 1.4 })
+            buttons.ColumnDefinitions.Add(width == 0 ? new ColumnDefinition { Width = new GridLength(8) }
+                                                     : new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
+        var cancel = new Button { Style = (Style)res["GhostButton"], Content = "Cancelar", Padding = new Thickness(8) };
+        var skip = new Button { Style = (Style)res["GhostButton"], Content = skipText, Padding = new Thickness(8) };
+        Grid.SetColumn(skip, 2);
+        buttons.Children.Add(skip);
         var ok = new Button
         {
             Style = (Style)res["BigButton"], Content = okText, Height = 36, FontSize = 13,
             Background = (Brush)res["AccentBrush"], IsDefault = true,
         };
-        Grid.SetColumn(ok, 2);
+        Grid.SetColumn(ok, 4);
         buttons.Children.Add(cancel);
         buttons.Children.Add(ok);
         panel.Children.Add(buttons);
@@ -71,6 +77,9 @@ public static class PasswordPrompt
 
         ok.Click += (_, _) => Accept();
         cancel.Click += (_, _) => w.DialogResult = false;
+        skip.Click += (_, _) => { result = ""; w.DialogResult = true; };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(cancel, "PromptCancel");
+        System.Windows.Automation.AutomationProperties.SetAutomationId(skip, "PromptSkip");
         w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) w.DialogResult = false; };
         w.Loaded += (_, _) => { if (w.ShowActivated) first.Focus(); };
         System.Windows.Automation.AutomationProperties.SetAutomationId(first, "PromptPassword");

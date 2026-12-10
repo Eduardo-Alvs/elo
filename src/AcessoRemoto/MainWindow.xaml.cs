@@ -1109,8 +1109,10 @@ public partial class MainWindow : Window
             packagePassword = PasswordPrompt.Ask(this, "Incluir as senhas?",
                 $"{passwords} {(passwords == 1 ? "senha salva pode" : "senhas salvas podem")} ir no pacote, protegidas por uma senha " +
                 "que você cria agora. Passe essa senha ao colega por outro meio (ligação, pessoalmente), não junto do arquivo.",
-                confirm: true, okText: "Incluir senhas", skipText: "Sem senhas");
-            if (packagePassword != null) message = message.TrimEnd('.') + $", com {passwords} {(passwords == 1 ? "senha" : "senhas")}.";
+                confirm: true, okText: "Incluir senhas", skipText: "Exportar sem senhas");
+            if (packagePassword == null) return; // cancelou: não exporta
+            if (packagePassword.Length == 0) packagePassword = null;
+            else message = message.TrimEnd('.') + $", com {passwords} {(passwords == 1 ? "senha" : "senhas")}.";
         }
         else if (!EloPackage.IsPackage(file) && passwords > 0)
             message += " As senhas não vão no CSV.";
@@ -1191,6 +1193,25 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { ShowToast($"Não foi possível ler o arquivo: {ex.Message}", error: true); return; }
 
+        // Pacote com senhas: pergunta antes de importar. Cancelar não importa nada.
+        List<EloPackage.SavedPassword>? passwords = null;
+        if (package is { HasPasswords: true })
+        {
+            var text = "Este pacote tem senhas protegidas. Digite a senha do pacote que quem enviou passou para você.";
+            while (true)
+            {
+                var pw = PasswordPrompt.Ask(this, "Senha do pacote", text, confirm: false, okText: "Abrir senhas",
+                                                skipText: "Importar sem senhas");
+                if (pw == null) { ShowToast("Importação cancelada. Nada foi alterado."); return; }
+                if (pw.Length == 0) break;
+                try { passwords = package.UnlockPasswords(pw); break; }
+                catch (System.Security.Cryptography.CryptographicException)
+                {
+                    text = "Senha incorreta. Tente de novo, importe sem as senhas ou cancele.";
+                }
+            }
+        }
+
         if (package != null && result.Rows.Count > 0)
         {
             EloPackage.ApplyTabs(_settings, package, EnsureGroup);
@@ -1199,21 +1220,9 @@ public partial class MainWindow : Window
         var (added, updated) = CsvList.Merge(_history, result.Rows, EnsureGroup, MostUsedApp());
 
         int unlocked = 0;
-        if (package is { HasPasswords: true })
+        if (passwords != null)
         {
-            var text = "Este pacote tem senhas protegidas. Digite a senha do pacote que quem enviou passou para você.";
-            while (PasswordPrompt.Ask(this, "Senha do pacote", text, confirm: false, okText: "Abrir senhas", skipText: "Pular senhas") is { } pw)
-            {
-                try
-                {
-                    unlocked = EloPackage.ApplyPasswords(_history, package.UnlockPasswords(pw));
-                    break;
-                }
-                catch (System.Security.Cryptography.CryptographicException)
-                {
-                    text = "Senha incorreta. Tente de novo ou pule (as máquinas entram sem as senhas).";
-                }
-            }
+            unlocked = EloPackage.ApplyPasswords(_history, passwords);
             if (unlocked > 0) SaveHistory();
         }
 
