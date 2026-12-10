@@ -14,7 +14,16 @@ public partial class App : Application
         {
             var args = desktop.Args ?? Array.Empty<string>();
             bool importer = args.Contains("--importar") && !args.Contains("--app");
-            desktop.MainWindow = importer ? new ImporterWindow() : new MainWindow();
+            if (importer) desktop.MainWindow = new ImporterWindow();
+            else
+            {
+                var main = new MainWindow();
+                desktop.MainWindow = main;
+                // elo lista.elo (ou .csv): importa ao abrir.
+                var file = args.FirstOrDefault(a => (a.EndsWith(".elo", StringComparison.OrdinalIgnoreCase) ||
+                                                     a.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) && System.IO.File.Exists(a));
+                if (file != null) main.Opened += (_, _) => main.ImportFile(file);
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

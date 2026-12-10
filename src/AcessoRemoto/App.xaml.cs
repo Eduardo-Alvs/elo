@@ -55,7 +55,14 @@ public partial class App : Application
             return;
         }
 
-        new MainWindow().Show();
+        var main = new MainWindow();
+        main.Show();
+
+        // Elo.exe lista.elo (ou .csv): importa ao abrir.
+        var file = args.FirstOrDefault(a => (a.EndsWith(".elo", StringComparison.OrdinalIgnoreCase) ||
+                                             a.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) && System.IO.File.Exists(a));
+        if (file != null)
+            main.Dispatcher.BeginInvoke(() => main.ImportFile(file), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private static bool IsImporterLaunch() =>

@@ -163,7 +163,7 @@ public sealed class StorageImportTarget : IImportTarget
 
     public StorageImportTarget()
     {
-        _ids = Storage.LoadHistory().Select(h => h.RemoteId).ToList();
+        _ids = Storage.LoadHistory().SelectMany(h => h.AllIds).ToList();
         _groups = Storage.LoadSettings().Groups.ToList();
     }
 

@@ -142,6 +142,35 @@
         <Setter Property="Foreground" Value="White"/>
     </Style>
 
+    <!-- IDs de um perfil com vários aplicativos -->
+    <Style Selector="Button.idchip">
+        <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="4,1,7,1"/>
+        <Setter Property="Margin" Value="0,1,5,1"/>
+    </Style>
+    <Style Selector="Button.idchip:pointerover /template/ Border#bd">
+        <Setter Property="Background" Value="{StaticResource Surface3Brush}"/>
+    </Style>
+    <Style Selector="Button.idchip.active">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="Background" Value="#297C8CFF"/>
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    </Style>
+    <Style Selector="Button.iddot">
+        <Setter Property="Padding" Value="3"/>
+        <Setter Property="Margin" Value="2,0"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Background" Value="#33000000"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="Button.iddot.active">
+        <Setter Property="BorderBrush" Value="White"/>
+    </Style>
+
     <Style Selector="Button.title">
         <Setter Property="Padding" Value="0,0,6,0"/>
     </Style>

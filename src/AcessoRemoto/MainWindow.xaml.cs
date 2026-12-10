@@ -83,6 +83,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => OnStateChanged();
         PreviewKeyDown += Window_PreviewKeyDown;
         PreviewMouseUp += Window_PreviewMouseUp;
+        AllowDrop = true;
+        DragOver += Window_DragOver;
+        Drop += Window_Drop;
     }
 
     // ───────────────────────── Conexão ─────────────────────────
@@ -119,6 +122,16 @@ public partial class MainWindow : Window
         var exe = EnsureExecutable(attempt.App);
         if (exe == null) return;
 
+        // Sem senha digitada: usa a salva para este ID, se houver.
+        bool savedPassword = false;
+        if (attempt.Password == null && Find(attempt.Id) is { } known &&
+            string.Equals(known.IdFor(attempt.App), attempt.Id, StringComparison.OrdinalIgnoreCase) &&
+            known.PasswordFor(attempt.App) is { } stored)
+        {
+            attempt = attempt with { Password = stored };
+            savedPassword = true;
+        }
+
         if (!attempt.App.Accepts(attempt.Id))
         {
             ShowToast(attempt.App == RemoteApp.RDP
@@ -136,7 +149,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var entry = _history.FirstOrDefault(h => h.RemoteId.Equals(attempt.Id, StringComparison.OrdinalIgnoreCase));
+        var entry = Find(attempt.Id);
         if (entry == null)
         {
             entry = new HistoryEntry { RemoteId = attempt.Id, App = attempt.App };
@@ -150,8 +163,9 @@ public partial class MainWindow : Window
             if (index > 0) _history.Move(index, 0);
         }
 
-        if (entry.App != attempt.App) entry.Confirmed = false;
-        entry.App = attempt.App;
+        var before = entry.App;
+        entry.Use(attempt.App, attempt.Id);
+        if (!entry.IsMulti && before != attempt.App) entry.Confirmed = false;
         if (!string.IsNullOrWhiteSpace(attempt.Name)) entry.Name = attempt.Name;
         entry.LastAccess = DateTime.Now;
         entry.Count++;
@@ -165,6 +179,8 @@ public partial class MainWindow : Window
         ShowAttemptBanner(attempt, entry);
         if (attempt.App == RemoteApp.RDP && attempt.Password != null)
             ShowToast("No RDP, usuário e senha são digitados na janela do Windows.");
+        else if (savedPassword)
+            ShowToast($"Usando a senha salva do {attempt.App}.", icon: "\uE72E");
         UpdateRecommendation();
         HistoryList.ScrollIntoView(entry);
     }
@@ -235,8 +251,12 @@ public partial class MainWindow : Window
         var entry = Find(_lastAttempt.Id);
         if (entry != null)
         {
-            entry.App = _lastAttempt.App;
+            entry.Use(_lastAttempt.App, _lastAttempt.Id);
             entry.Confirmed = true;
+            // Conectou com uma senha digitada: guarda para a próxima vez.
+            if (_lastAttempt.Password is { Length: > 0 } pw && _lastAttempt.App != RemoteApp.RDP &&
+                entry.PasswordFor(_lastAttempt.App) != pw)
+                entry.SetPassword(_lastAttempt.App, pw);
             SaveHistory();
         }
         HideAttemptBanner();
@@ -247,7 +267,9 @@ public partial class MainWindow : Window
     private void TryOther_Click(object sender, RoutedEventArgs e)
     {
         if (_lastAttempt == null || AppOf(TryOtherButton) is not { } next) return;
-        Connect(_lastAttempt with { App = next });
+        // Perfil com ID próprio para o próximo app: usa esse ID.
+        var id = Find(_lastAttempt.Id)?.IdFor(next) ?? _lastAttempt.Id;
+        Connect(_lastAttempt with { App = next, Id = id });
     }
 
     // ───────────────────────── Formulário ─────────────────────────
@@ -265,9 +287,12 @@ public partial class MainWindow : Window
 
         if (entry != null)
         {
-            _recommended = entry.App;
-            HintDot.Fill = BrushFor(entry.App);
-            HintText.Text = entry.Confirmed
+            var app = entry.AppOf(id) ?? entry.App;
+            _recommended = app;
+            HintDot.Fill = BrushFor(app);
+            HintText.Text = entry.IsMulti
+                ? $"{entry.DisplayName}: este é o ID do {app} (o perfil também tem {string.Join(" e ", entry.Ids.Keys.Where(a => a != app))})."
+                : entry.Confirmed
                 ? $"{entry.DisplayName}: funciona no {entry.App} (confirmado)."
                 : $"{entry.DisplayName}: último acesso tentado pelo {entry.App}.";
             if (string.IsNullOrWhiteSpace(NameBox.Text) || NameBox.Text == _autoName)
@@ -422,7 +447,8 @@ public partial class MainWindow : Window
     // ───────────────────────── Histórico ─────────────────────────
 
     private HistoryEntry? Find(string id) =>
-        _history.FirstOrDefault(h => h.RemoteId.Equals(id, StringComparison.OrdinalIgnoreCase));
+        _history.FirstOrDefault(h => h.RemoteId.Equals(id, StringComparison.OrdinalIgnoreCase))
+        ?? _history.FirstOrDefault(h => h.HasId(id));
 
     private bool FilterHistory(object o)
     {
@@ -434,8 +460,8 @@ public partial class MainWindow : Window
         {
             var qId = IdFormat.Normalize(q);
             return h.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                   || h.RemoteId.Contains(qId, StringComparison.OrdinalIgnoreCase)
-                   || h.RemoteId.Contains(q, StringComparison.OrdinalIgnoreCase)
+                   || h.AllIds.Any(i => i.Contains(qId, StringComparison.OrdinalIgnoreCase)
+                                        || i.Contains(q, StringComparison.OrdinalIgnoreCase))
                    || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
                    || (h.Group?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
         }
@@ -455,7 +481,7 @@ public partial class MainWindow : Window
         string Summary(IReadOnlyCollection<HistoryEntry> items, string noun, string plural)
         {
             var perApp = RemoteApps.All
-                .Select(a => (App: a, N: items.Count(h => h.App == a)))
+                .Select(a => (App: a, N: items.Count(h => h.Ids.ContainsKey(a))))
                 .Where(x => x.N > 0)
                 .Select(x => $"{x.N} {x.App}");
             return string.Join("  ·  ", perApp.Prepend($"{items.Count} {(items.Count == 1 ? noun : plural)}"));
@@ -554,11 +580,11 @@ public partial class MainWindow : Window
             });
 
             var logos = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var app in RemoteApps.All.Where(a => items.Any(h => h.App == a)))
+            foreach (var app in RemoteApps.All.Where(a => items.Any(h => h.Ids.ContainsKey(a))))
                 logos.Children.Add(new Controls.AppLogo
                 {
                     App = app, Width = 20, Height = 20, CornerRadius = new CornerRadius(5), Margin = new Thickness(4, 0, 0, 0),
-                    ToolTip = $"{items.Count(h => h.App == app)} no {app}",
+                    ToolTip = $"{items.Count(h => h.Ids.ContainsKey(app))} com {app}",
                 });
 
             var chevron = new TextBlock
@@ -1043,14 +1069,66 @@ public partial class MainWindow : Window
     private void ExportList_Click(object sender, RoutedEventArgs e)
     {
         ListPopup.IsOpen = false;
+        if (_overview || _activeGroup is not { } group)
+        {
+            ExportEntries(_history.ToList(), null, $"elo-acessos-{DateTime.Now:yyyy-MM-dd}");
+            return;
+        }
+
+        var mine = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+        ShowMenu(ListMenuButton, "Exportar", new[]
+        {
+            new MenuEntry($"Só a aba {group}", () => ExportEntries(mine, new[] { group }, FileSafe(group)),
+                          IconKey: "IconUpload", Hint: $"{mine.Count} {(mine.Count == 1 ? "máquina" : "máquinas")}, com a logo da aba"),
+            new MenuEntry("Todas as abas", () => ExportEntries(_history.ToList(), null, $"elo-acessos-{DateTime.Now:yyyy-MM-dd}"),
+                          IconKey: "IconList", Hint: $"{_history.Count} máquinas"),
+        });
+    }
+
+    private static string FileSafe(string name) =>
+        string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c)).Trim();
+
+    /// <summary>Pacote .elo (lista + logos e cores das abas) ou planilha .csv (só a lista).</summary>
+    private void ExportEntries(List<HistoryEntry> entries, string[]? groups, string fileName)
+    {
         var dialog = new SaveFileDialog
         {
-            Title = "Exportar lista de acessos",
-            FileName = $"elo-acessos-{DateTime.Now:yyyy-MM-dd}.csv",
-            Filter = "Planilha CSV (*.csv)|*.csv",
+            Title = "Exportar acessos",
+            FileName = fileName + EloPackage.Extension,
+            Filter = "Pacote do Elo, com logos das abas (*.elo)|*.elo|Planilha CSV, só a lista (*.csv)|*.csv",
         };
         if (dialog.ShowDialog(this) != true) return;
-        SaveCsv(dialog.FileName, CsvList.Export(_history), $"{_history.Count} acessos exportados.");
+
+        var file = dialog.FileName;
+        var message = $"{entries.Count} {(entries.Count == 1 ? "acesso exportado" : "acessos exportados")}.";
+
+        string? packagePassword = null;
+        int passwords = EloPackage.CountPasswords(entries);
+        if (EloPackage.IsPackage(file) && passwords > 0)
+        {
+            packagePassword = PasswordPrompt.Ask(this, "Incluir as senhas?",
+                $"{passwords} {(passwords == 1 ? "senha salva pode" : "senhas salvas podem")} ir no pacote, protegidas por uma senha " +
+                "que você cria agora. Passe essa senha ao colega por outro meio (ligação, pessoalmente), não junto do arquivo.",
+                confirm: true, okText: "Incluir senhas", skipText: "Sem senhas");
+            if (packagePassword != null) message = message.TrimEnd('.') + $", com {passwords} {(passwords == 1 ? "senha" : "senhas")}.";
+        }
+        else if (!EloPackage.IsPackage(file) && passwords > 0)
+            message += " As senhas não vão no CSV.";
+
+        try
+        {
+            if (EloPackage.IsPackage(file)) EloPackage.Save(file, entries, _settings, groups, packagePassword);
+            else CsvList.Save(file, CsvList.Export(entries));
+            ShowToast(message, icon: "\uE73E", actionText: "Mostrar", action: () =>
+            {
+                try { Process.Start("explorer.exe", $"/select,\"{file}\""); }
+                catch (Exception ex) { ShowToast($"Não foi possível abrir: {ex.Message}", error: true); }
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Não foi possível salvar: {ex.Message}", error: true);
+        }
     }
 
     private void SaveCsv(string file, string content, string message)
@@ -1076,48 +1154,81 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Importar lista de acessos",
-            Filter = "Planilha CSV (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*",
+            Filter = "Lista do Elo (*.elo;*.csv)|*.elo;*.csv;*.txt|Todos os arquivos (*.*)|*.*",
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(this) == true) ImportFile(dialog.FileName);
+    }
 
+    /// <summary>Arrastar um .elo ou .csv para a janela importa.</summary>
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DroppedFile(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (DroppedFile(e) is { } file) ImportFile(file);
+    }
+
+    private static string? DroppedFile(DragEventArgs e) =>
+        (e.Data.GetData(DataFormats.FileDrop) as string[])?.FirstOrDefault(f =>
+            f.EndsWith(".elo", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".csv", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Importa um pacote .elo (abas com logo) ou uma planilha .csv.</summary>
+    public void ImportFile(string file)
+    {
         CsvList.ParseResult result;
-        try { result = CsvList.Parse(CsvList.Load(dialog.FileName)); }
+        EloPackage.Content? package = null;
+        try
+        {
+            if (EloPackage.IsPackage(file))
+            {
+                package = EloPackage.Load(file);
+                result = CsvList.Parse(package.Csv);
+            }
+            else result = CsvList.Parse(CsvList.Load(file));
+        }
         catch (Exception ex) { ShowToast($"Não foi possível ler o arquivo: {ex.Message}", error: true); return; }
 
-        int added = 0, updated = 0;
-        foreach (var row in result.Rows)
+        if (package != null && result.Rows.Count > 0)
         {
-            var group = row.Group != null ? EnsureGroup(row.Group) : null;
-            var entry = Find(row.Id);
-            if (entry == null)
+            EloPackage.ApplyTabs(_settings, package, EnsureGroup);
+            TrySaveSettings();
+        }
+        var (added, updated) = CsvList.Merge(_history, result.Rows, EnsureGroup, MostUsedApp());
+
+        int unlocked = 0;
+        if (package is { HasPasswords: true })
+        {
+            var text = "Este pacote tem senhas protegidas. Digite a senha do pacote que quem enviou passou para você.";
+            while (PasswordPrompt.Ask(this, "Senha do pacote", text, confirm: false, okText: "Abrir senhas", skipText: "Pular senhas") is { } pw)
             {
-                _history.Add(new HistoryEntry
+                try
                 {
-                    RemoteId = row.Id,
-                    Name = row.Name,
-                    Group = group,
-                    App = row.App ?? (IdFormat.IsAddress(row.Id) ? RemoteApp.RDP : MostUsedApp()),
-                    Confirmed = row.App != null,
-                });
-                added++;
+                    unlocked = EloPackage.ApplyPasswords(_history, package.UnlockPasswords(pw));
+                    break;
+                }
+                catch (System.Security.Cryptography.CryptographicException)
+                {
+                    text = "Senha incorreta. Tente de novo ou pule (as máquinas entram sem as senhas).";
+                }
             }
-            else
-            {
-                if (row.Name.Length > 0) entry.Name = row.Name;
-                if (group != null) entry.Group = group;
-                if (row.App is { } app && app != entry.App) { entry.App = app; entry.Confirmed = true; }
-                updated++;
-            }
+            if (unlocked > 0) SaveHistory();
         }
 
         if (added + updated > 0)
         {
             SaveHistory();
-            RefreshHistoryView();
+            // Pacote de uma aba só: abre a aba importada.
+            var tabs = result.Rows.Select(r => r.Group).Where(g => g != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (tabs.Count == 1) GoTo(new TabView(false, EnsureGroup(tabs[0]!)));
+            else RefreshHistoryView();
         }
 
         var summary = $"{added} {(added == 1 ? "acesso importado" : "acessos importados")}" +
                       (updated > 0 ? $", {updated} atualizado{(updated == 1 ? "" : "s")}" : "") +
+                      (unlocked > 0 ? $", {unlocked} {(unlocked == 1 ? "senha" : "senhas")}" : "") +
                       (result.Errors.Count > 0 ? $", {result.Errors.Count} com erro" : "") + ".";
         ShowToast(summary, error: added + updated == 0, icon: added + updated > 0 ? "\uE73E" : null);
 
@@ -1126,8 +1237,8 @@ public partial class MainWindow : Window
             var shown = result.Errors.Take(15).ToList();
             if (result.Errors.Count > shown.Count) shown.Add($"... e mais {result.Errors.Count - shown.Count}.");
             MessageBox.Show(this, "Estas linhas não foram importadas:\n\n" + string.Join("\n", shown) +
-                            "\n\nColunas esperadas: aba;nome;id;aplicativo (só o id é obrigatório).\n" +
-                            "Aplicativos aceitos: AnyDesk, RustDesk, TeamViewer, RDP.",
+                            "\n\nColunas: aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp.\n" +
+                            "Cada linha precisa de pelo menos um ID.",
                             "Importar lista", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1144,7 +1255,7 @@ public partial class MainWindow : Window
     /// <summary>Importador aberto pelo menu: grava direto no histórico desta janela.</summary>
     private sealed class HostImportTarget(MainWindow w) : IImportTarget
     {
-        public IReadOnlyCollection<string> ExistingIds => w._history.Select(h => h.RemoteId).ToList();
+        public IReadOnlyCollection<string> ExistingIds => w._history.SelectMany(h => h.AllIds).ToList();
         public IReadOnlyList<string> Groups => w._settings.Groups;
 
         public ImportSession.Summary Apply(IReadOnlyList<(LocalScan.Found Found, string Name, string? Group)> items)
@@ -1167,11 +1278,13 @@ public partial class MainWindow : Window
         _editGroup = h.Group;
         EditSubtitle.Text = $"{h.DisplayId}  ·  {h.AppName}";
         EditNameBox.Text = h.Name;
+        foreach (var (app, box) in EditIdBoxes) box.Text = h.IdFor(app) is { } id ? IdFormat.Pretty(id) : "";
+        foreach (var (app, box) in EditPassBoxes) box.Password = h.PasswordFor(app) ?? "";
         EditNewGroupBox.Text = "";
         BuildEditGroups();
         EditPopup.PlacementTarget = target;
         // Alinha a borda direita do balão (330 + margens de 12) com o botão.
-        EditPopup.HorizontalOffset = -(354 - ((FrameworkElement)target).ActualWidth) + 12;
+        EditPopup.HorizontalOffset = -(414 - ((FrameworkElement)target).ActualWidth) + 12;
         EditPopup.IsOpen = true;
     }
 
@@ -1214,9 +1327,64 @@ public partial class MainWindow : Window
     private void EditSave_Click(object sender, RoutedEventArgs e) => SaveEdit();
     private void EditCancel_Click(object sender, RoutedEventArgs e) => EditPopup.IsOpen = false;
 
+    private (RemoteApp App, TextBox Box)[] EditIdBoxes => new[]
+    {
+        (RemoteApp.AnyDesk, EditIdAny), (RemoteApp.RustDesk, EditIdRust),
+        (RemoteApp.TeamViewer, EditIdTv), (RemoteApp.RDP, EditIdRdp),
+    };
+
+    private (RemoteApp App, PasswordBox Box)[] EditPassBoxes => new[]
+    {
+        (RemoteApp.AnyDesk, EditPassAny), (RemoteApp.RustDesk, EditPassRust), (RemoteApp.TeamViewer, EditPassTv),
+    };
+
+    private void EditPass_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox { Tag: TextBlock hint } box)
+            hint.Visibility = box.Password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SaveEdit()
     {
         if (_editing is not { } h) return;
+
+        var ids = new Dictionary<RemoteApp, string>();
+        foreach (var (app, box) in EditIdBoxes)
+        {
+            var id = IdFormat.Normalize(box.Text);
+            if (id.Length == 0) continue;
+            if (!IdFormat.IsValid(id))
+            {
+                ShowToast($"ID do {app} inválido.", error: true);
+                box.Focus(); box.SelectAll();
+                return;
+            }
+            if (_history.FirstOrDefault(o => o != h && o.HasId(id)) is { } other)
+            {
+                ShowToast($"O ID {IdFormat.Pretty(id)} já está em {other.DisplayName}.", error: true);
+                box.Focus(); box.SelectAll();
+                return;
+            }
+            ids[app] = id;
+        }
+        if (ids.Count == 0)
+        {
+            ShowToast("Informe pelo menos um ID.", error: true);
+            EditIdBoxes[0].Box.Focus();
+            return;
+        }
+        bool idsChanged = ids.Count != h.Ids.Count || ids.Any(kv => h.IdFor(kv.Key) != kv.Value);
+        if (idsChanged)
+        {
+            h.SetIds(ids);
+            h.Confirmed = true;
+        }
+        foreach (var (app, box) in EditPassBoxes)
+        {
+            var pw = ids.ContainsKey(app) ? box.Password : "";
+            if (pw != (h.PasswordFor(app) ?? "")) h.SetPassword(app, pw);
+        }
+
         var newGroup = EditNewGroupBox.Text.Trim();
         if (newGroup.Length > 0) _editGroup = EnsureGroup(newGroup);
 
@@ -1297,9 +1465,12 @@ public partial class MainWindow : Window
         if (EntryOf(sender) is not { } h) return;
         var target = (FrameworkElement)sender;
         var items = new List<MenuEntry>();
-        foreach (var app in h.IsAddress ? new[] { RemoteApp.RDP } : RemoteApps.ById)
+        var apps = h.IsMulti ? h.Ids.Keys.OrderBy(a => a).ToArray()
+                 : h.IsAddress ? new[] { RemoteApp.RDP } : RemoteApps.ById;
+        foreach (var app in apps)
             items.Add(new MenuEntry($"Conectar com {app}", () => ConnectEntry(h, app), Checked: h.App == app,
-                                    IconKey: "IconMonitor", Color: BrushFor(app)));
+                                    IconKey: "IconMonitor", Color: BrushFor(app),
+                                    Hint: h.IdFor(app) is { } id ? IdFormat.Pretty(id) : null));
         items.Add(MenuEntry.Separator);
         items.Add(new MenuEntry("Copiar ID", () => CopyEntry(h), IconKey: "IconCopy"));
         items.Add(new MenuEntry("Editar nome e aba", () => OpenEditPopup(h, target), IconKey: "IconEdit"));
@@ -1307,7 +1478,17 @@ public partial class MainWindow : Window
         ShowMenu(target, h.DisplayName, items);
     }
 
-    private void ConnectEntry(HistoryEntry h, RemoteApp app) => Connect(new Attempt(h.RemoteId, h.Name, null, app));
+    private void ConnectEntry(HistoryEntry h, RemoteApp app) =>
+        Connect(new Attempt(h.IdFor(app) ?? h.RemoteId, h.Name, null, app));
+
+    /// <summary>Clique num dos IDs de um perfil: passa a usar esse ID.</summary>
+    private void RowSwitchId_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not IdLink link) return;
+        link.Entry.Select(link.App);
+        SaveHistory();
+        FillForm(link.Id, keepName: false, name: link.Entry.Name);
+    }
 
     private void CopyEntry(HistoryEntry h)
     {
@@ -1472,9 +1653,12 @@ public partial class MainWindow : Window
                 case "acessos":
                     _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.Count), ListSortDirection.Descending));
                     _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.LastAccess), ListSortDirection.Descending));
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.DisplayName), ListSortDirection.Ascending));
                     break;
                 default:
                     _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.LastAccess), ListSortDirection.Descending));
+                    // Importadas (sem data) ficam em ordem de nome.
+                    _view.SortDescriptions.Add(new SortDescription(nameof(HistoryEntry.DisplayName), ListSortDirection.Ascending));
                     break;
             }
         }

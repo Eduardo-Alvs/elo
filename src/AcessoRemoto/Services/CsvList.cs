@@ -7,30 +7,45 @@ namespace AcessoRemoto.Services;
 
 /// <summary>
 /// Lista de acessos em CSV, no formato que o Excel brasileiro abre direto:
-///   aba;nome;id;aplicativo
-/// Só o id é obrigatório. Aceita ';' ou ',' como separador e campos entre aspas.
+///   aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp
+/// Cada linha precisa de um ID: na coluna id (com o aplicativo ao lado) ou numa coluna de aplicativo.
+/// Uma máquina com AnyDesk e RustDesk vai numa linha só, com os dois IDs.
+/// Na importação também aceita colunas de senha ("senha anydesk", "senha rustdesk"… ou só "senha");
+/// a exportação em CSV nunca grava senhas.
+/// Aceita ';' ou ',' como separador e campos entre aspas.
 /// </summary>
 public static class CsvList
 {
-    public const string Header = "aba;nome;id;aplicativo";
+    public const string Header = "aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp";
 
-    public sealed record Row(int Line, string? Group, string Name, string Id, RemoteApp? App);
+    /// <summary>Uma linha: o ID principal (Id/App) e todos os IDs por aplicativo (Ids, já com o principal).</summary>
+    public sealed record Row(int Line, string? Group, string Name, string Id, RemoteApp? App,
+                             IReadOnlyDictionary<RemoteApp, string> Ids)
+    {
+        /// <summary>Senhas em texto, por aplicativo (só na importação).</summary>
+        public IReadOnlyDictionary<RemoteApp, string> Passwords { get; init; } = new Dictionary<RemoteApp, string>();
+    }
 
     public sealed record ParseResult(List<Row> Rows, List<string> Errors);
 
     public static string Template() => string.Join("\r\n",
         Header,
-        "Padaria Central;Caixa 1;123456789;AnyDesk",
-        "Padaria Central;Escritório;987654321;RustDesk",
-        "Clínica Bem Estar;Recepção;1405228931;TeamViewer",
-        "Clínica Bem Estar;Servidor;192.168.0.50;RDP",
-        ";Cliente sem aba;555666777;") + "\r\n";
+        "Padaria Central;Caixa 1;123456789;AnyDesk;;;;",
+        "Padaria Central;Caixa 2;;;223344556;987654321;;",
+        "Clínica Bem Estar;Recepção;1405228931;TeamViewer;;;;",
+        "Clínica Bem Estar;Servidor;192.168.0.50;RDP;;;;",
+        ";Cliente sem aba;555666777;;;;;") + "\r\n";
 
     public static string Export(IEnumerable<HistoryEntry> entries)
     {
         var sb = new StringBuilder(Header).Append("\r\n");
         foreach (var e in entries)
-            sb.Append(string.Join(";", Quote(e.Group ?? ""), Quote(e.Name), Quote(e.RemoteId), e.AppName)).Append("\r\n");
+        {
+            var cols = new List<string> { Quote(e.Group ?? ""), Quote(e.Name), Quote(e.RemoteId), e.AppName };
+            // As colunas por aplicativo só são preenchidas quando o perfil tem mais de um ID.
+            cols.AddRange(PerApp.Select(a => e.IsMulti ? Quote(e.IdFor(a) ?? "") : ""));
+            sb.Append(string.Join(";", cols)).Append("\r\n");
+        }
         return sb.ToString();
     }
 
@@ -71,14 +86,24 @@ public static class CsvList
 
         // Colunas: pelo cabeçalho, se houver; senão a ordem padrão aba;nome;id;aplicativo.
         int cGroup = 0, cName = 1, cId = 2, cApp = 3;
+        var cPerApp = PerApp.ToDictionary(a => a, a => 4 + Array.IndexOf(PerApp, a));
+        var cPass = PerApp.ToDictionary(a => a, _ => -1);
+        int cPassMain = -1;
         var head = Split(lines[first], sep).Select(Key).ToList();
-        bool hasHeader = head.Any(h => h is "id" or "endereco" or "ip" or "codigo");
+        bool hasHeader = head.Any(h => h is "id" or "endereco" or "ip" or "codigo")
+                         || head.Any(h => ParseApp(h) != null);
         if (hasHeader)
         {
             cGroup = head.FindIndex(h => h is "aba" or "grupo" or "cliente" or "empresa");
             cName = head.FindIndex(h => h is "nome" or "maquina" or "computador" or "descricao");
             cId = head.FindIndex(h => h is "id" or "endereco" or "ip" or "codigo");
             cApp = head.FindIndex(h => h is "aplicativo" or "app" or "programa" or "software");
+            foreach (var a in PerApp)
+            {
+                cPerApp[a] = head.FindIndex(h => h.Length > 0 && ParseApp(h) == a);
+                cPass[a] = head.FindIndex(h => h.StartsWith("senha") && h.Length > 5 && ParseApp(h[5..]) == a);
+            }
+            cPassMain = head.FindIndex(h => h is "senha" or "password");
         }
 
         for (int i = hasHeader ? first + 1 : first; i < lines.Length; i++)
@@ -88,10 +113,6 @@ public static class CsvList
             var f = Split(lines[i], sep);
             string Get(int c) => c >= 0 && c < f.Count ? f[c].Trim() : "";
 
-            var id = IdFormat.Normalize(Get(cId));
-            if (id.Length == 0) { errors.Add($"Linha {lineNo}: sem ID."); continue; }
-            if (!IdFormat.IsValid(id)) { errors.Add($"Linha {lineNo}: ID inválido \"{Get(cId)}\"."); continue; }
-
             RemoteApp? app = null;
             var rawApp = Get(cApp);
             if (rawApp.Length > 0)
@@ -100,12 +121,92 @@ public static class CsvList
                 if (app == null) { errors.Add($"Linha {lineNo}: aplicativo desconhecido \"{rawApp}\"."); continue; }
             }
 
+            var ids = new Dictionary<RemoteApp, string>();
+            string? bad = null;
+            foreach (var a in PerApp)
+            {
+                var raw = Get(cPerApp[a]);
+                var v = IdFormat.Normalize(raw);
+                if (v.Length == 0) continue;
+                if (!IdFormat.IsValid(v)) { bad = $"Linha {lineNo}: ID do {a} inválido \"{raw}\"."; break; }
+                ids[a] = v;
+            }
+            if (bad != null) { errors.Add(bad); continue; }
+
+            var id = IdFormat.Normalize(Get(cId));
+            if (id.Length > 0 && !IdFormat.IsValid(id)) { errors.Add($"Linha {lineNo}: ID inválido \"{Get(cId)}\"."); continue; }
+            if (id.Length == 0)
+            {
+                if (ids.Count == 0) { errors.Add($"Linha {lineNo}: sem ID."); continue; }
+                // Sem a coluna id: o principal é o primeiro aplicativo preenchido.
+                var firstApp = PerApp.First(ids.ContainsKey);
+                id = ids[firstApp];
+                app ??= firstApp;
+            }
+            else if (app is { } known) ids[known] = id;
+            else if (app == null && ids.FirstOrDefault(kv => kv.Value.Equals(id, StringComparison.OrdinalIgnoreCase)) is { Value: not null } same)
+                app = same.Key;
+
+            var passwords = new Dictionary<RemoteApp, string>();
+            foreach (var a in PerApp)
+                if (Get(cPass[a]) is { Length: > 0 } pw && ids.ContainsKey(a)) passwords[a] = pw;
+            if (Get(cPassMain) is { Length: > 0 } main && app is { } mainApp && !passwords.ContainsKey(mainApp))
+                passwords[mainApp] = main;
+
             var group = Get(cGroup);
-            rows.Add(new Row(lineNo, group.Length == 0 ? null : group, Get(cName), id, app));
+            rows.Add(new Row(lineNo, group.Length == 0 ? null : group, Get(cName), id, app, ids) { Passwords = passwords });
         }
 
         return new ParseResult(rows, errors);
     }
+
+    /// <summary>
+    /// Junta as linhas ao histórico. Uma máquina já cadastrada (por qualquer um dos IDs) ganha o nome,
+    /// a aba e os IDs da linha; as novas entram no fim.
+    /// </summary>
+    public static (int Added, int Updated) Merge(IList<HistoryEntry> history, IEnumerable<Row> rows,
+                                                 Func<string, string> ensureGroup, RemoteApp fallbackApp)
+    {
+        int added = 0, updated = 0;
+        foreach (var row in rows)
+        {
+            var group = row.Group != null ? ensureGroup(row.Group) : null;
+            var keys = row.Ids.Values.Append(row.Id).ToList();
+            var entry = history.FirstOrDefault(h => keys.Any(h.HasId));
+            if (entry == null)
+            {
+                entry = new HistoryEntry { Name = row.Name, Group = group };
+                if (row.Ids.Count > 0) entry.SetIds(new Dictionary<RemoteApp, string>(row.Ids), row.App);
+                else
+                {
+                    entry.RemoteId = row.Id;
+                    entry.App = row.App ?? (IdFormat.IsAddress(row.Id) ? RemoteApp.RDP : fallbackApp);
+                }
+                entry.Confirmed = row.App != null || row.Ids.Count > 0;
+                foreach (var kv in row.Passwords) entry.SetPassword(kv.Key, kv.Value);
+                history.Add(entry);
+                added++;
+                continue;
+            }
+
+            if (row.Name.Length > 0) entry.Name = row.Name;
+            if (group != null) entry.Group = group;
+            if (row.Ids.Count > 1 || (row.Ids.Count == 1 && entry.IsMulti))
+            {
+                var merged = new Dictionary<RemoteApp, string>(entry.Ids);
+                foreach (var kv in row.Ids) merged[kv.Key] = kv.Value;
+                entry.SetIds(merged);
+                entry.Confirmed = true;
+            }
+            else if (row.App is { } app && app != entry.App) { entry.App = app; entry.Confirmed = true; }
+            foreach (var kv in row.Passwords.Where(kv => entry.Ids.ContainsKey(kv.Key))) entry.SetPassword(kv.Key, kv.Value);
+            updated++;
+        }
+        return (added, updated);
+    }
+
+    /// <summary>Ordem das colunas por aplicativo.</summary>
+    private static readonly RemoteApp[] PerApp = { RemoteApp.AnyDesk, RemoteApp.RustDesk, RemoteApp.TeamViewer, RemoteApp.RDP };
 
     public static RemoteApp? ParseApp(string raw) => Key(raw) switch
     {

@@ -30,7 +30,27 @@
                                 </Border>
                             </Panel>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                        <ItemsControl ItemsSource="{Binding Links}" Margin="0,5,0,0" IsVisible="{Binding IsMulti}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:IdLink">
+                                    <Button Classes="f idchip" Classes.active="{Binding IsActive}" Tag="{Binding}"
+                                            Click="RowSwitchId_Click" ToolTip.Tip="{Binding AppName, StringFormat='Usar o ID do {0}'}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <c:AppLogo App="{Binding App}" Width="14" Height="14" CornerRadius="4" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="11.5"
+                                                       VerticalAlignment="Center"/>
+                                            <Path Data="{StaticResource IconLock}" Width="10" Height="10" Stretch="Uniform"
+                                                  Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center"
+                                                  IsVisible="{Binding HasPassword}" ToolTip.Tip="Senha salva"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0" IsVisible="{Binding !IsMulti}">
                             <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="13"
                                        Foreground="{StaticResource TextDimBrush}"/>
                             <TextBlock Text="  •  " Foreground="{StaticResource TextFaintBrush}" FontSize="12"/>
@@ -105,8 +125,22 @@
                                            Foreground="#E6FFFFFF" HorizontalAlignment="Center" Margin="0,8,0,0"
                                            TextTrimming="CharacterEllipsis" MaxWidth="160"/>
                             </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Links}" Margin="6" HorizontalAlignment="Left"
+                                          VerticalAlignment="Top" IsVisible="{Binding IsMulti}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="m:IdLink">
+                                        <Button Classes="f iddot" Classes.active="{Binding IsActive}" Tag="{Binding}"
+                                                Click="RowSwitchId_Click" ToolTip.Tip="{Binding DisplayId}">
+                                            <c:AppLogo App="{Binding App}" Width="16" Height="16" CornerRadius="4"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <Border CornerRadius="6" Background="#33000000" Padding="6,2" Margin="8"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !IsMulti}">
                                 <TextBlock Text="{Binding AppName}" FontSize="10.5" FontWeight="SemiBold" Foreground="White"/>
                             </Border>
                             <Border Width="20" Height="20" CornerRadius="10" Background="#33000000" Margin="8"
@@ -455,14 +489,43 @@
 
         <Popup x:Name="EditPopup" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="True"
                Opened="EditPopup_Opened" KeyDown="EditPopup_KeyDown">
-            <Border Classes="card" Width="330" Padding="18,16">
+            <Border Classes="card" Width="390" Padding="18,16">
                 <StackPanel>
                     <TextBlock Text="Editar acesso" FontSize="16" FontWeight="SemiBold"/>
                     <TextBlock x:Name="EditSubtitle" FontSize="12" Margin="0,2,0,14" FontFamily="{StaticResource Mono}"
                                Foreground="{StaticResource TextDimBrush}"/>
                     <TextBlock Classes="label" Text="NOME"/>
                     <TextBox x:Name="EditNameBox" Classes="input" Watermark="Nome do cliente ou da máquina"/>
-                    <TextBlock Classes="label" Text="ABA" Margin="2,14,0,8"/>
+                    <TextBlock Classes="label" Text="IDS DESTA MÁQUINA" Margin="2,14,0,4"/>
+                    <TextBlock Text="Preencha os aplicativos que ela tem e, se quiser, a senha de cada um (fica criptografada). No histórico, clique num ID para trocar."
+                               FontSize="11.5" TextWrapping="Wrap" Margin="2,0,0,8" Foreground="{StaticResource TextFaintBrush}"/>
+                    <Grid ColumnDefinitions="30,*,Auto" Margin="0,0,0,6">
+                        <c:AppLogo App="AnyDesk" Width="22" Height="22" CornerRadius="6" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="EditIdAny" Grid.Column="1" Classes="input" Padding="10,7" FontSize="12.5"
+                                 FontFamily="{StaticResource Mono}" Watermark="ID do AnyDesk"/>
+                        <TextBox x:Name="EditPassAny" Grid.Column="2" Classes="input" Width="118" Margin="6,0,0,0"
+                                 Padding="10,7" FontSize="12.5" PasswordChar="•" Watermark="Senha"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="30,*,Auto" Margin="0,0,0,6">
+                        <c:AppLogo App="RustDesk" Width="22" Height="22" CornerRadius="6" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="EditIdRust" Grid.Column="1" Classes="input" Padding="10,7" FontSize="12.5"
+                                 FontFamily="{StaticResource Mono}" Watermark="ID do RustDesk"/>
+                        <TextBox x:Name="EditPassRust" Grid.Column="2" Classes="input" Width="118" Margin="6,0,0,0"
+                                 Padding="10,7" FontSize="12.5" PasswordChar="•" Watermark="Senha"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="30,*,Auto" Margin="0,0,0,6">
+                        <c:AppLogo App="TeamViewer" Width="22" Height="22" CornerRadius="6" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="EditIdTv" Grid.Column="1" Classes="input" Padding="10,7" FontSize="12.5"
+                                 FontFamily="{StaticResource Mono}" Watermark="ID do TeamViewer"/>
+                        <TextBox x:Name="EditPassTv" Grid.Column="2" Classes="input" Width="118" Margin="6,0,0,0"
+                                 Padding="10,7" FontSize="12.5" PasswordChar="•" Watermark="Senha"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="30,*,Auto" Margin="0,0,0,6">
+                        <c:AppLogo App="RDP" Width="22" Height="22" CornerRadius="6" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="EditIdRdp" Grid.Column="1" Classes="input" Padding="10,7" FontSize="12.5"
+                                 FontFamily="{StaticResource Mono}" Watermark="IP ou nome (RDP)"/>
+                    </Grid>
+                    <TextBlock Classes="label" Text="ABA" Margin="2,8,0,8"/>
                     <WrapPanel x:Name="EditGroupsPanel"/>
                     <TextBox x:Name="EditNewGroupBox" Classes="input" Margin="0,4,0,0" Padding="12,8" FontSize="13"
                              Watermark="Ou crie uma aba nova"/>

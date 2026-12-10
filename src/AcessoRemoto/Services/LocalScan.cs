@@ -275,7 +275,7 @@ public static class LocalScan
         int added = 0, updated = 0;
         foreach (var f in chosen)
         {
-            var entry = history.FirstOrDefault(h => string.Equals(h.RemoteId, f.Id, StringComparison.OrdinalIgnoreCase));
+            var entry = history.FirstOrDefault(h => h.HasId(f.Id));
             if (entry == null)
             {
                 history.Add(new HistoryEntry
@@ -293,7 +293,7 @@ public static class LocalScan
 
             if (string.IsNullOrWhiteSpace(entry.Name) && f.Name.Length > 0) entry.Name = f.Name;
             if (group != null) entry.Group = group;
-            if (!entry.Confirmed) { entry.App = f.App; entry.Confirmed = true; }
+            if (!entry.Confirmed && !entry.IsMulti) { entry.App = f.App; entry.Confirmed = true; }
             if (f.LastSeen is { } seen && seen > entry.LastAccess) entry.LastAccess = seen;
             updated++;
         }

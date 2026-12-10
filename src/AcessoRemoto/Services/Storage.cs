@@ -37,8 +37,12 @@ public static class Storage
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static List<HistoryEntry> LoadHistory() =>
-        Read<List<HistoryEntry>>(HistoryFile) ?? new List<HistoryEntry>();
+    public static List<HistoryEntry> LoadHistory()
+    {
+        var list = Read<List<HistoryEntry>>(HistoryFile) ?? new List<HistoryEntry>();
+        foreach (var h in list) h.Normalize();
+        return list;
+    }
 
     public static void SaveHistory(IEnumerable<HistoryEntry> entries) => Write(HistoryFile, entries.ToList());
 
