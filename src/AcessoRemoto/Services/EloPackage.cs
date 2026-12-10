@@ -25,6 +25,8 @@ public static class EloPackage
         public string? Letras { get; set; }
         /// <summary>Caminho dentro do pacote (logos/…png).</summary>
         public string? Imagem { get; set; }
+        /// <summary>Filiais da aba, na ordem.</summary>
+        public List<string>? Filiais { get; set; }
     }
 
     public sealed class Manifest
@@ -96,7 +98,9 @@ public static class EloPackage
             foreach (var g in tabs)
             {
                 var look = GroupLooks.Get(settings, g);
-                var info = new TabInfo { Nome = g, Cor = look?.Color, Letras = look?.Symbol };
+                var branches = BranchList.Get(settings, g);
+                var info = new TabInfo { Nome = g, Cor = look?.Color, Letras = look?.Symbol,
+                                         Filiais = branches.Count > 0 ? branches.ToList() : null };
                 if (GroupLooks.ImagePath(look) is { } img)
                 {
                     info.Imagem = $"logos/{Path.GetFileName(img)}";
@@ -170,6 +174,7 @@ public static class EloPackage
         foreach (var t in content.Tabs.Where(t => t.Nome.Trim().Length > 0))
         {
             var group = ensureGroup(t.Nome.Trim());
+            foreach (var b in t.Filiais ?? new()) if (b.Trim().Length > 0) BranchList.Ensure(settings, group, b);
             var look = GroupLooks.Get(settings, group)?.Clone() ?? new GroupLook();
             bool changed = false;
 

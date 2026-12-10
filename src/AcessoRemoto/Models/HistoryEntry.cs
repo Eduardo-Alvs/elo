@@ -83,7 +83,7 @@ public sealed class HistoryEntry : INotifyPropertyChanged
     public string? Group
     {
         get => _group;
-        set { _group = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); Notify(); Notify(nameof(HasGroup)); }
+        set { _group = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); Notify(); Notify(nameof(HasGroup)); Notify(nameof(GroupLabel)); }
     }
 
     /// <summary>
@@ -182,6 +182,20 @@ public sealed class HistoryEntry : INotifyPropertyChanged
 
     private void NotifyIds() { Notify(nameof(Ids)); Notify(nameof(Links)); Notify(nameof(IsMulti)); }
 
+    private string? _branch;
+
+    /// <summary>Filial dentro da aba (ex.: aba "Santa Maria", filial "Matriz"); null = sem filial.</summary>
+    public string? Branch
+    {
+        get => _branch;
+        set { _branch = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); Notify(); Notify(nameof(HasBranch)); Notify(nameof(GroupLabel)); }
+    }
+
+    [JsonIgnore] public bool HasBranch => _branch != null;
+
+    /// <summary>"Santa Maria › Matriz", para a busca e o histórico.</summary>
+    [JsonIgnore] public string? GroupLabel => _group == null ? null : _branch == null ? _group : $"{_group} › {_branch}";
+
     [JsonIgnore] public bool HasGroup => _group != null;
     [JsonIgnore] public string DisplayId => IdFormat.Pretty(RemoteId);
     [JsonIgnore] public string DisplayName => string.IsNullOrWhiteSpace(Name) ? "Cliente sem nome" : Name;
@@ -222,6 +236,9 @@ public sealed class AppSettings
 
     /// <summary>Abas personalizadas, na ordem em que aparecem.</summary>
     public List<string> Groups { get; set; } = new();
+
+    /// <summary>Filiais de cada aba, na ordem em que aparecem (chave: nome da aba).</summary>
+    public Dictionary<string, List<string>> Branches { get; set; } = new();
 
     /// <summary>Aparência das abas (cor, texto, imagem), pelo nome da aba.</summary>
     public Dictionary<string, AcessoRemoto.Services.GroupLook> GroupLooks { get; set; } = new();

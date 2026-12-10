@@ -7,7 +7,7 @@ namespace AcessoRemoto.Services;
 
 /// <summary>
 /// Lista de acessos em CSV, no formato que o Excel brasileiro abre direto:
-///   aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp
+///   aba;filial;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp
 /// Cada linha precisa de um ID: na coluna id (com o aplicativo ao lado) ou numa coluna de aplicativo.
 /// Uma máquina com AnyDesk e RustDesk vai numa linha só, com os dois IDs.
 /// Na importação também aceita colunas de senha ("senha anydesk", "senha rustdesk"… ou só "senha");
@@ -16,12 +16,15 @@ namespace AcessoRemoto.Services;
 /// </summary>
 public static class CsvList
 {
-    public const string Header = "aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp";
+    public const string Header = "aba;filial;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp";
 
     /// <summary>Uma linha: o ID principal (Id/App) e todos os IDs por aplicativo (Ids, já com o principal).</summary>
     public sealed record Row(int Line, string? Group, string Name, string Id, RemoteApp? App,
                              IReadOnlyDictionary<RemoteApp, string> Ids)
     {
+        /// <summary>Filial dentro da aba (coluna "filial").</summary>
+        public string? Branch { get; init; }
+
         /// <summary>Senhas em texto, por aplicativo (só na importação).</summary>
         public IReadOnlyDictionary<RemoteApp, string> Passwords { get; init; } = new Dictionary<RemoteApp, string>();
     }
@@ -30,18 +33,19 @@ public static class CsvList
 
     public static string Template() => string.Join("\r\n",
         Header,
-        "Padaria Central;Caixa 1;123456789;AnyDesk;;;;",
-        "Padaria Central;Caixa 2;;;223344556;987654321;;",
-        "Clínica Bem Estar;Recepção;1405228931;TeamViewer;;;;",
-        "Clínica Bem Estar;Servidor;192.168.0.50;RDP;;;;",
-        ";Cliente sem aba;555666777;;;;;") + "\r\n";
+        "Padaria Central;Centro;Caixa 1;123456789;AnyDesk;;;;",
+        "Padaria Central;Centro;Caixa 2;;;223344556;987654321;;",
+        "Padaria Central;Bairro Alto;Caixa 1;;;334455667;876543210;;",
+        "Clínica Bem Estar;;Recepção;1405228931;TeamViewer;;;;",
+        "Clínica Bem Estar;;Servidor;192.168.0.50;RDP;;;;",
+        ";;Cliente sem aba;555666777;;;;;") + "\r\n";
 
     public static string Export(IEnumerable<HistoryEntry> entries)
     {
         var sb = new StringBuilder(Header).Append("\r\n");
         foreach (var e in entries)
         {
-            var cols = new List<string> { Quote(e.Group ?? ""), Quote(e.Name), Quote(e.RemoteId), e.AppName };
+            var cols = new List<string> { Quote(e.Group ?? ""), Quote(e.Group != null ? e.Branch ?? "" : ""), Quote(e.Name), Quote(e.RemoteId), e.AppName };
             // As colunas por aplicativo só são preenchidas quando o perfil tem mais de um ID.
             cols.AddRange(PerApp.Select(a => e.IsMulti ? Quote(e.IdFor(a) ?? "") : ""));
             sb.Append(string.Join(";", cols)).Append("\r\n");
@@ -85,7 +89,8 @@ public static class CsvList
         char sep = lines[first].Count(c => c == ';') >= lines[first].Count(c => c == ',') ? ';' : ',';
 
         // Colunas: pelo cabeçalho, se houver; senão a ordem padrão aba;nome;id;aplicativo.
-        int cGroup = 0, cName = 1, cId = 2, cApp = 3;
+        // Sem cabeçalho: a ordem antiga aba;nome;id;aplicativo (a filial só é lida pelo cabeçalho).
+        int cGroup = 0, cName = 1, cId = 2, cApp = 3, cBranch = -1;
         var cPerApp = PerApp.ToDictionary(a => a, a => 4 + Array.IndexOf(PerApp, a));
         var cPass = PerApp.ToDictionary(a => a, _ => -1);
         int cPassMain = -1;
@@ -98,6 +103,7 @@ public static class CsvList
             cName = head.FindIndex(h => h is "nome" or "maquina" or "computador" or "descricao");
             cId = head.FindIndex(h => h is "id" or "endereco" or "ip" or "codigo");
             cApp = head.FindIndex(h => h is "aplicativo" or "app" or "programa" or "software");
+            cBranch = head.FindIndex(h => h is "filial" or "subaba" or "unidade" or "loja");
             foreach (var a in PerApp)
             {
                 cPerApp[a] = head.FindIndex(h => h.Length > 0 && ParseApp(h) == a);
@@ -154,7 +160,12 @@ public static class CsvList
                 passwords[mainApp] = main;
 
             var group = Get(cGroup);
-            rows.Add(new Row(lineNo, group.Length == 0 ? null : group, Get(cName), id, app, ids) { Passwords = passwords });
+            var branch = Get(cBranch);
+            rows.Add(new Row(lineNo, group.Length == 0 ? null : group, Get(cName), id, app, ids)
+            {
+                Passwords = passwords,
+                Branch = group.Length > 0 && branch.Length > 0 ? branch : null,
+            });
         }
 
         return new ParseResult(rows, errors);
@@ -165,17 +176,19 @@ public static class CsvList
     /// a aba e os IDs da linha; as novas entram no fim.
     /// </summary>
     public static (int Added, int Updated) Merge(IList<HistoryEntry> history, IEnumerable<Row> rows,
-                                                 Func<string, string> ensureGroup, RemoteApp fallbackApp)
+                                                 Func<string, string> ensureGroup, RemoteApp fallbackApp,
+                                                 Func<string, string, string>? ensureBranch = null)
     {
         int added = 0, updated = 0;
         foreach (var row in rows)
         {
             var group = row.Group != null ? ensureGroup(row.Group) : null;
+            var branch = group != null && row.Branch != null ? ensureBranch?.Invoke(group, row.Branch) ?? row.Branch : null;
             var keys = row.Ids.Values.Append(row.Id).ToList();
             var entry = history.FirstOrDefault(h => keys.Any(h.HasId));
             if (entry == null)
             {
-                entry = new HistoryEntry { Name = row.Name, Group = group };
+                entry = new HistoryEntry { Name = row.Name, Group = group, Branch = branch };
                 if (row.Ids.Count > 0) entry.SetIds(new Dictionary<RemoteApp, string>(row.Ids), row.App);
                 else
                 {
@@ -190,7 +203,11 @@ public static class CsvList
             }
 
             if (row.Name.Length > 0) entry.Name = row.Name;
-            if (group != null) entry.Group = group;
+            if (group != null)
+            {
+                entry.Group = group;
+                entry.Branch = branch; // a linha define a filial (vazia = sem filial)
+            }
             if (row.Ids.Count > 1 || (row.Ids.Count == 1 && entry.IsMulti))
             {
                 var merged = new Dictionary<RemoteApp, string>(entry.Ids);

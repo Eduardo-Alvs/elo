@@ -24,9 +24,16 @@
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <Path Data="{StaticResource IconFolder}" Width="9" Height="9" Stretch="Uniform"
                                               Fill="{StaticResource TextFaintBrush}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding Group}" FontSize="11" Foreground="{StaticResource TextDimBrush}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="110"/>
+                                        <TextBlock Text="{Binding GroupLabel}" FontSize="11" Foreground="{StaticResource TextDimBrush}"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="170"/>
                                     </StackPanel>
+                                </Border>
+                            </Panel>
+                            <Panel Classes="branchwrap">
+                                <Border CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Background="{StaticResource Surface3Brush}" IsVisible="{Binding HasBranch}">
+                                    <TextBlock Text="{Binding Branch}" FontSize="11" Foreground="{StaticResource TextDimBrush}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="120"/>
                                 </Border>
                             </Panel>
                         </StackPanel>
@@ -343,7 +350,7 @@
 
             <!-- ───────── Histórico ───────── -->
             <Border Grid.Column="2" Classes="panel" Padding="22,20,10,14">
-                <Grid RowDefinitions="Auto,14,*">
+                <Grid RowDefinitions="Auto,Auto,*">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,0,12,0">
                         <StackPanel>
                             <!-- Grid alinhado à esquerda: o título encolhe (…) e o + e o lápis continuam logo depois dele -->
@@ -410,7 +417,10 @@
                         </StackPanel>
                     </Grid>
 
-                    <ScrollViewer x:Name="HistoryScroll" Grid.Row="2" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+                    <!-- Filiais da aba aberta -->
+                    <WrapPanel x:Name="BranchBar" Grid.Row="1" Margin="0,10,12,0" IsVisible="False"/>
+
+                    <ScrollViewer x:Name="HistoryScroll" Grid.Row="2" Margin="0,14,0,0" Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="HistoryList"/>
                     </ScrollViewer>
 
@@ -529,6 +539,12 @@
                     <WrapPanel x:Name="EditGroupsPanel"/>
                     <TextBox x:Name="EditNewGroupBox" Classes="input" Margin="0,4,0,0" Padding="12,8" FontSize="13"
                              Watermark="Ou crie uma aba nova"/>
+                    <StackPanel x:Name="EditBranchSection" IsVisible="False">
+                        <TextBlock Classes="label" Text="FILIAL" Margin="2,12,0,8"/>
+                        <WrapPanel x:Name="EditBranchesPanel"/>
+                        <TextBox x:Name="EditNewBranchBox" Classes="input" Margin="0,4,0,0" Padding="12,8" FontSize="13"
+                                 Watermark="Ou crie uma filial nova"/>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
                         <Button Classes="f ghost" Content="Cancelar" Click="EditCancel_Click"/>
                         <Button Classes="f accent" Content="Salvar" Click="EditSave_Click"/>

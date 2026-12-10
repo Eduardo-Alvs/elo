@@ -8,7 +8,7 @@
     <AssemblyName>elo</AssemblyName>
     <RootNamespace>AcessoRemoto</RootNamespace>
     <Product>Elo</Product>
-    <Version>1.7.1</Version>
+    <Version>1.8.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
@@ -24,6 +24,7 @@
     <Compile Include="..\AcessoRemoto\Services\GroupLooks.cs" Link="Shared\GroupLooks.cs" />
     <Compile Include="..\AcessoRemoto\Services\EloPackage.cs" Link="Shared\EloPackage.cs" />
     <Compile Include="..\AcessoRemoto\Services\Secrets.cs" Link="Shared\Secrets.cs" />
+    <Compile Include="..\AcessoRemoto\Services\BranchList.cs" Link="Shared\BranchList.cs" />
     <AvaloniaResource Include="Assets\**" />
     <!-- ICU embutido: datas e textos em pt-BR mesmo em distribuições sem libicu -->
     <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="72.1.0.3" />

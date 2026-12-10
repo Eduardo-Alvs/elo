@@ -302,4 +302,13 @@
     <Style Selector="ItemsControl.ingroup Panel.groupwrap">
         <Setter Property="IsVisible" Value="False"/>
     </Style>
+    <Style Selector="Panel.branchwrap">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ItemsControl.ingroup Panel.branchwrap">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="ItemsControl.inbranch Panel.branchwrap">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
 </Styles>

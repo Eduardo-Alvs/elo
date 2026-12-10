@@ -300,9 +300,15 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" FontSize="9"
                                                VerticalAlignment="Center" Foreground="{StaticResource TextFaintBrush}"/>
-                                    <TextBlock Text="{Binding Group}" FontSize="11" Margin="4,0,0,0"
+                                    <TextBlock Text="{Binding GroupLabel}" FontSize="11" Margin="4,0,0,0"
                                                Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
+                            </Border>
+                            <Border x:Name="branchChip" Grid.Column="1" CornerRadius="5" Padding="6,1"
+                                    Background="{StaticResource Surface3Brush}" Margin="8,0,0,0"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="{Binding Branch}" FontSize="11" Foreground="{StaticResource TextDimBrush}"
+                                           TextTrimming="CharacterEllipsis"/>
                             </Border>
                         </Grid>
                         <ItemsControl x:Name="links" ItemsSource="{Binding Links}" Margin="0,5,0,0" Visibility="Collapsed"
@@ -392,6 +398,16 @@
                 <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="group">
                     <Setter TargetName="groupChip" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="branch">
+                    <Setter TargetName="groupChip" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="group"/>
+                        <Condition Binding="{Binding HasBranch}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="branchChip" Property="Visibility" Value="Visible"/>
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsMulti}" Value="True">
                     <Setter TargetName="links" Property="Visibility" Value="Visible"/>
                     <Setter TargetName="single" Property="Visibility" Value="Collapsed"/>
@@ -843,6 +859,9 @@
                         </Grid>
 
 
+                        <!-- Filiais da aba aberta -->
+                        <WrapPanel x:Name="BranchBar" Grid.Row="1" Margin="0,-4,12,12" Visibility="Collapsed"/>
+
                         <ListBox x:Name="HistoryList" Grid.Row="2" Background="Transparent" BorderThickness="0"
                                  Foreground="{StaticResource TextBrush}"
                                  Padding="0,0,8,0" ItemTemplate="{StaticResource HistoryItem}"
@@ -922,6 +941,7 @@
             <Popup x:Name="EditPopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
                    PopupAnimation="Fade" Opened="EditPopup_Opened">
                 <Border Style="{StaticResource PopupCard}" Width="390">
+                    <ScrollViewer MaxHeight="620" VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="Editar acesso" FontSize="15" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextBrush}"/>
@@ -1005,6 +1025,12 @@
                         <WrapPanel x:Name="EditGroupsPanel"/>
                         <TextBox x:Name="EditNewGroupBox" Style="{StaticResource Input}" Height="34" FontSize="12.5"
                                  Margin="0,2,0,0" Tag="+ Criar nova aba e mover para ela" KeyDown="EditPopup_KeyDown"/>
+                        <StackPanel x:Name="EditBranchSection" Visibility="Collapsed">
+                            <TextBlock Text="FILIAL" Style="{StaticResource Label}" Margin="2,14,0,8"/>
+                            <WrapPanel x:Name="EditBranchesPanel"/>
+                            <TextBox x:Name="EditNewBranchBox" Style="{StaticResource Input}" Height="34" FontSize="12.5"
+                                     Margin="0,2,0,0" Tag="+ Criar nova filial e mover para ela" KeyDown="EditPopup_KeyDown"/>
+                        </StackPanel>
                         <Grid Margin="0,16,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1017,6 +1043,7 @@
                                     Background="{StaticResource AccentBrush}" Content="Salvar" Click="EditSave_Click"/>
                         </Grid>
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
             </Popup>
 

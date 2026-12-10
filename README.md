@@ -152,15 +152,16 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | 🏢 **Todas as abas** | A aba inicial lista todos os seus clientes, com quantas máquinas cada um tem, o último acesso e os apps usados. Um clique abre o cliente. |
 | ↩️ **Voltar e avançar** | As setas **‹** e **›** ao lado do título voltam para a aba anterior e avançam de novo, como no navegador. Também funcionam `Alt+←`, `Alt+→` e os botões laterais do mouse. |
 | 🗂️ **Abas por cliente** | Clique no título (**Todas as abas ▾**) para trocar entre *Todas as abas*, *Histórico de conexões* e os clientes, e no **+** ao lado para criar uma nova, como *Padaria Central*. Conectou com a aba aberta? A máquina entra nela. |
+| 🏬 **Filiais dentro do cliente** | Uma empresa com várias lojas? Dentro da aba, crie **filiais** (ex.: *Centro*, *Bairro Alto*) no **+ Filial** e filtre com um clique. *Todas* mostra tudo, cada máquina com a etiqueta da filial. Conectou com a filial aberta? A máquina entra nela. Clique de novo na filial para renomear ou excluir. |
 | 🖼️ **Logo de cada cliente** | Personalize cada aba com a **logo do cliente** (PNG, JPG…), uma **cor** e **letras** próprias. Abra a aba e clique no ✏️ ao lado do título. A logo aparece no título, na lista de abas e em *Todas as abas*. |
 | 🪪 **Vários IDs na mesma máquina** | O PDV tem AnyDesk **e** RustDesk? Guarde os dois no mesmo perfil. No histórico, cada ID aparece com o logo do app: **clique nele para trocar** o ID em uso. O "tentar o próximo" já usa o ID certo de cada app. |
 | 🔐 **Senha por ID** | Cada ID pode ter a sua senha, **guardada criptografada** no computador (AES, chave protegida pelo Windows; no Linux, só o seu usuário lê). Ao conectar, o Elo preenche sozinho. Conectou com uma senha digitada? Ela fica salva para a próxima. |
-| 📦 **Compartilhar abas** | Exporte uma aba (ou todas) num pacote **`.elo`** com a **logo**, a cor e, se quiser, as **senhas protegidas por uma senha do pacote**. O colega importa pelo menu ou **arrastando o arquivo para a janela**. |
+| 📦 **Compartilhar abas** | Exporte uma aba, uma filial ou todas num pacote **`.elo`** com a **logo**, a cor, as filiais e, se quiser, as **senhas protegidas por uma senha do pacote**. O colega importa pelo menu ou **arrastando o arquivo para a janela**. |
 | 🎨 **Logos oficiais** | Cada acesso mostra o logo do AnyDesk, RustDesk ou TeamViewer, lido do próprio programa instalado, e o RDP aparece com o logo do Windows. |
 | 🧱 **Lista ou blocos** | Veja os acessos em lista detalhada, blocos grandes (cartões com a cor do app) ou blocos pequenos. |
 | ↕️ **Ordenar** | Por mais recentes, nome, aplicativo ou mais acessados. A escolha fica salva. |
-| 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo ou aba, e veja de que aba vem cada resultado. |
-| ✏️ **Edição rápida** | O botão ✎ (ou o ⋮ nos blocos) abre um balão para renomear, definir os IDs e senhas de cada app e trocar a aba, sem sair da lista. |
+| 🔎 **Busca em todas as abas** | Procure por nome, ID, IP, aplicativo, aba ou filial, e veja de que aba vem cada resultado. |
+| ✏️ **Edição rápida** | O botão ✎ (ou o ⋮ nos blocos) abre um balão para renomear, definir os IDs e senhas de cada app e trocar a aba e a filial, sem sair da lista. |
 | 🔄 **Importador** | Traz as máquinas já acessadas pelo AnyDesk e pelo RustDesk neste computador, tudo numa aba *Organizar* ou separadas por cliente ([veja acima](#-importador-traga-o-que-já-está-no-anydesk-e-no-rustdesk)). |
 | 📥 **Importar lista** | Traga dezenas de acessos de uma planilha `.csv` ou de um pacote `.elo` de uma vez (veja abaixo). |
 | 🖧 **Detecta IP para RDP** | Colou `192.168.0.10` ou `servidor.empresa.local`? O RDP é recomendado automaticamente. |
@@ -169,8 +170,10 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 | ⌨️ **Atalhos** | `Enter` recomendado · `F2` AnyDesk · `F3` RustDesk · `F4` TeamViewer · `F5` RDP · `Esc` fecha o aviso. |
 
 <div align="center">
-<img src="docs/perfil-ids.png" alt="Máquinas com ID do AnyDesk e do RustDesk e o balão com IDs e senhas" width="880">
+<img src="docs/filiais.png" alt="Aba Bom Preço com as filiais Centro, Bairro Alto e Shopping Norte" width="880">
 <br><br>
+<img src="docs/perfil-ids.png" alt="Balão Editar acesso com os IDs e senhas de cada app, a aba e a filial" width="330">
+&nbsp;&nbsp;
 <img src="docs/editar-aba.png" alt="Balão Editar aba com logo, letras e cor" width="330">
 <br><br>
 <img src="docs/screenshot-blocos.png" alt="Acessos em blocos grandes e em blocos pequenos" width="880">
@@ -181,26 +184,28 @@ O resultado é tentar o ID no app errado, perder tempo e ter que perguntar de no
 No botão **⇅** ao lado da busca:
 
 - **Importar lista**: lê um pacote `.elo` ou uma planilha `.csv`. Também dá para **arrastar o arquivo para a janela** do Elo.
-- **Exportar lista**: com uma aba aberta, escolha **só essa aba** ou **todas**. Salve como:
-  - **Pacote `.elo`**: lista + logo, cor e letras das abas. Se houver senhas salvas, o Elo pergunta se elas vão junto, **protegidas por uma senha do pacote** (PBKDF2 + AES-GCM). Passe essa senha ao colega por outro meio, não junto do arquivo.
+- **Exportar lista**: com uma aba aberta, escolha **só essa aba**, **só a filial aberta** ou **todas**. Salve como:
+  - **Pacote `.elo`**: lista + logo, cor, letras e filiais das abas. Se houver senhas salvas, o Elo pergunta se elas vão junto, **protegidas por uma senha do pacote** (PBKDF2 + AES-GCM). Passe essa senha ao colega por outro meio, não junto do arquivo.
   - **Planilha `.csv`**: só a lista, para abrir no Excel. **Nunca leva senhas.**
 - **Baixar modelo de planilha**: gera um `.csv` de exemplo. Também está em [`docs/modelo-importacao.csv`](docs/modelo-importacao.csv).
 
 A planilha abre no Excel ou no Google Planilhas. Uma máquina com mais de um app fica **numa linha só**:
 
-| aba | nome | id | aplicativo | anydesk | rustdesk | teamviewer | rdp |
-|---|---|---|---|---|---|---|---|
-| Padaria Central | Caixa 1 | 123456789 | AnyDesk | | | | |
-| Padaria Central | Caixa 2 | | | 223344556 | 987654321 | | |
-| Clínica Bem Estar | Recepção | 1405228931 | TeamViewer | | | | |
-| Clínica Bem Estar | Servidor | 192.168.0.50 | RDP | | | | |
-| | Cliente sem aba | 555666777 | | | | | |
+| aba | filial | nome | id | aplicativo | anydesk | rustdesk | teamviewer | rdp |
+|---|---|---|---|---|---|---|---|---|
+| Padaria Central | Centro | Caixa 1 | 123456789 | AnyDesk | | | | |
+| Padaria Central | Centro | Caixa 2 | | | 223344556 | 987654321 | | |
+| Padaria Central | Bairro Alto | Caixa 1 | | | 334455667 | 876543210 | | |
+| Clínica Bem Estar | | Recepção | 1405228931 | TeamViewer | | | | |
+| Clínica Bem Estar | | Servidor | 192.168.0.50 | RDP | | | | |
+| | | Cliente sem aba | 555666777 | | | | | |
 
 - **Cada linha precisa de um ID**: na coluna `id` (com o `aplicativo` ao lado) ou nas colunas de cada app (`anydesk`, `rustdesk`, `teamviewer`, `rdp`). As colunas que você não usar podem ser apagadas.
 - **Senhas (opcional):** colunas `senha anydesk`, `senha rustdesk`, `senha teamviewer` (ou só `senha`, para o app da coluna `aplicativo`). Ao importar, elas são criptografadas; depois apague a planilha.
+- **Filial (opcional):** a coluna `filial` separa as máquinas da aba por loja ou unidade. Filiais novas são criadas; reimportar com outra filial move a máquina.
 - Sem `aba`, o acesso fica só no Histórico. Sem `aplicativo`, o Elo escolhe (RDP para IPs).
 - **Abas** que ainda não existem são criadas. Máquinas que já estão no Elo (por qualquer um dos IDs) são atualizadas, não duplicadas.
-- Aceita separador `;` ou `,` e arquivos salvos pelo Excel em UTF-8 ou no formato antigo. Planilhas no formato antigo (`aba;nome;id;aplicativo`) continuam funcionando.
+- Aceita separador `;` ou `,` e arquivos salvos pelo Excel em UTF-8 ou no formato antigo. Planilhas no formato antigo (`aba;nome;id;aplicativo`, sem `filial`) continuam funcionando.
 - Linhas com problema são listadas com o número da linha; as demais são importadas normalmente.
 
 ## 🛠️ Como funciona por dentro
@@ -221,7 +226,7 @@ Os dados ficam só no computador, em `%APPDATA%\AcessoRemoto\` (Windows) ou `~/.
 | Arquivo | Conteúdo |
 |---|---|
 | `historico.json` | Acessos: nome, ID, aba, aplicativo, confirmação e data do último acesso |
-| `config.json` | Abas criadas e caminho dos executáveis do AnyDesk, RustDesk e TeamViewer |
+| `config.json` | Abas e filiais criadas e caminho dos executáveis do AnyDesk, RustDesk e TeamViewer |
 
 Opções de linha de comando:
 

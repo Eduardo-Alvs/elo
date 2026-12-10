@@ -1,7 +1,7 @@
 namespace AcessoRemoto.Services;
 
 /// <summary>Uma tela da lista da direita: "Todas as abas", o Histórico (Group = null) ou a aba de um cliente.</summary>
-public readonly record struct TabView(bool Overview, string? Group);
+public readonly record struct TabView(bool Overview, string? Group, string? Branch = null);
 
 /// <summary>
 /// Voltar e avançar entre as abas visitadas, como num navegador:
@@ -63,11 +63,26 @@ public sealed class TabNavigation
     public void Rename(string oldName, string newName)
     {
         TabView Map(TabView v) => string.Equals(v.Group, oldName, StringComparison.OrdinalIgnoreCase) ? v with { Group = newName } : v;
+        Apply(Map);
+    }
+
+    /// <summary>Filial renomeada (ou removida, com newName null) dentro da aba.</summary>
+    public void RenameBranch(string group, string oldName, string? newName)
+    {
+        TabView Map(TabView v) => string.Equals(v.Group, group, StringComparison.OrdinalIgnoreCase) &&
+                                  string.Equals(v.Branch, oldName, StringComparison.OrdinalIgnoreCase) ? v with { Branch = newName } : v;
+        Apply(Map);
+        Prune(_ => true);
+    }
+
+    private void Apply(Func<TabView, TabView> Map)
+    {
         for (int i = 0; i < _back.Count; i++) _back[i] = Map(_back[i]);
         for (int i = 0; i < _forward.Count; i++) _forward[i] = Map(_forward[i]);
         _current = Map(_current);
     }
 
     private static bool Same(TabView a, TabView b) =>
-        a.Overview == b.Overview && string.Equals(a.Group, b.Group, StringComparison.OrdinalIgnoreCase);
+        a.Overview == b.Overview && string.Equals(a.Group, b.Group, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(a.Branch, b.Branch, StringComparison.OrdinalIgnoreCase);
 }

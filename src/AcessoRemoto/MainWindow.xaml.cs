@@ -42,6 +42,9 @@ public partial class MainWindow : Window
     private readonly TabNavigation _nav = new();
     private HistoryEntry? _editing;
     private string? _editGroup;
+    private string? _editBranch;
+    /// <summary>Filial aberta dentro da aba (null = todas).</summary>
+    private string? _activeBranch;
     private bool _tabRename;
 
     private sealed record Attempt(string Id, string Name, string? Password, RemoteApp App);
@@ -154,7 +157,11 @@ public partial class MainWindow : Window
         {
             entry = new HistoryEntry { RemoteId = attempt.Id, App = attempt.App };
             // Conectou com uma aba aberta: a máquina nova entra nela.
-            if (_activeGroup != null && SearchBox.Text.Trim().Length == 0) entry.Group = _activeGroup;
+            if (_activeGroup != null && SearchBox.Text.Trim().Length == 0)
+            {
+                entry.Group = _activeGroup;
+                entry.Branch = _activeBranch;
+            }
             _history.Insert(0, entry);
         }
         else
@@ -463,10 +470,13 @@ public partial class MainWindow : Window
                    || h.AllIds.Any(i => i.Contains(qId, StringComparison.OrdinalIgnoreCase)
                                         || i.Contains(q, StringComparison.OrdinalIgnoreCase))
                    || h.AppName.Contains(q, StringComparison.OrdinalIgnoreCase)
-                   || (h.Group?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+                   || (h.Group?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                   || (h.Branch?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
-        return _activeGroup == null || string.Equals(h.Group, _activeGroup, StringComparison.OrdinalIgnoreCase);
+        return _activeGroup == null ||
+               (string.Equals(h.Group, _activeGroup, StringComparison.OrdinalIgnoreCase) &&
+                (_activeBranch == null || string.Equals(h.Branch, _activeBranch, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshHistoryView();
@@ -474,7 +484,7 @@ public partial class MainWindow : Window
     private void UpdateHistoryHeader()
     {
         bool searching = SearchBox.Text.Trim().Length > 0;
-        _nav.Observe(new TabView(_overview, _overview ? null : _activeGroup));
+        _nav.Observe(new TabView(_overview, _overview ? null : _activeGroup, _overview ? null : _activeBranch));
         UpdateNavButtons();
         var visible = _view.Cast<HistoryEntry>().ToList();
 
@@ -507,7 +517,9 @@ public partial class MainWindow : Window
         {
             HistoryTitle.Text = _activeGroup;
             TitleAvatar.Content = GroupAvatar(_activeGroup, 30);
-            HistoryCount.Text = visible.Count == 0 ? "Nenhuma máquina nesta aba" : Summary(visible, "máquina", "máquinas");
+            HistoryCount.Text = visible.Count == 0
+                ? (_activeBranch != null ? "Nenhuma máquina nesta filial" : "Nenhuma máquina nesta aba")
+                : Summary(visible, "máquina", "máquinas");
         }
         else
         {
@@ -516,13 +528,15 @@ public partial class MainWindow : Window
         }
         TabMenuButton.Visibility = _activeGroup != null && !searching ? Visibility.Visible : Visibility.Collapsed;
         TitleAvatar.Visibility = _activeGroup != null && !searching && !_overview ? Visibility.Visible : Visibility.Collapsed;
-        HistoryList.Tag = _activeGroup != null && !searching ? "group" : null;
+        // "group": aba aberta (a linha mostra só a filial); "branch": filial aberta (nem a filial).
+        HistoryList.Tag = _activeGroup == null || searching ? null : _activeBranch != null ? "branch" : "group";
 
         bool overview = _overview && !searching;
         HistoryList.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
         ClientsView.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
         ViewButton.Visibility = SortButton.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
         if (overview) BuildClients();
+        BuildBranchBar(show: _activeGroup != null && !searching && !_overview);
 
         EmptyState.Visibility = (overview ? _settings.Groups.Count == 0 : visible.Count == 0)
             ? Visibility.Visible : Visibility.Collapsed;
@@ -554,6 +568,136 @@ public partial class MainWindow : Window
         }
     }
 
+    // ───────────────────────── Filiais (subabas) ─────────────────────────
+
+    /// <summary>Chips das filiais da aba aberta: Todas · Matriz · Cecília … · + Filial.</summary>
+    private void BuildBranchBar(bool show)
+    {
+        BranchBar.Children.Clear();
+        BranchBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show || _activeGroup is not { } group) return;
+
+        var inGroup = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+        var branches = BranchList.Get(_settings, group);
+        if (_activeBranch != null && !branches.Contains(_activeBranch, StringComparer.OrdinalIgnoreCase)) _activeBranch = null;
+
+        Button Chip(string text, int? count, bool active, string? help)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            content.Children.Add(new TextBlock { Text = text });
+            if (count != null)
+                content.Children.Add(new TextBlock
+                {
+                    Text = count.Value.ToString(), Margin = new Thickness(7, 0, 0, 0), FontWeight = FontWeights.Normal,
+                    Foreground = (Brush)FindResource(active ? "TextBrush" : "TextFaintBrush"),
+                });
+            var chip = new Button
+            {
+                Style = (Style)FindResource("TabChip"), Tag = active ? "active" : null,
+                Padding = new Thickness(12, 5, 12, 5), FontSize = 12.5, Content = content, ToolTip = help,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(chip, text);
+            BranchBar.Children.Add(chip);
+            return chip;
+        }
+
+        if (branches.Count > 0)
+            Chip("Todas", inGroup.Count, _activeBranch == null, "Todas as máquinas da aba").Click += (_, _) => SetBranch(null);
+        foreach (var b in branches)
+        {
+            bool active = string.Equals(b, _activeBranch, StringComparison.OrdinalIgnoreCase);
+            int n = inGroup.Count(h => string.Equals(h.Branch, b, StringComparison.OrdinalIgnoreCase));
+            var chip = Chip(b, n, active, active ? "Clique de novo para renomear ou excluir" : $"Só a filial {b}");
+            chip.Click += (_, _) =>
+            {
+                if (string.Equals(_activeBranch, b, StringComparison.OrdinalIgnoreCase)) BranchMenu(chip, group, b);
+                else SetBranch(b);
+            };
+        }
+        int loose = inGroup.Count(h => h.Branch == null);
+        if (branches.Count > 0 && loose > 0 && _activeBranch == null)
+            BranchBar.Children.Add(new TextBlock
+            {
+                Text = $"{loose} sem filial", FontSize = 12, Margin = new Thickness(4, 6, 10, 0),
+                Foreground = (Brush)FindResource("TextFaintBrush"),
+            });
+
+        var add = Chip(branches.Count == 0 ? "+ Criar filial" : "+ Filial", null, false,
+                       "Divida a aba em filiais, lojas ou unidades");
+        add.Foreground = (Brush)FindResource("AccentBrush");
+        add.Click += (_, _) => NewBranch(group);
+    }
+
+    private void SetBranch(string? branch)
+    {
+        _activeBranch = branch;
+        RefreshHistoryView();
+    }
+
+    private void NewBranch(string group)
+    {
+        var name = TextPrompt.Ask(this, "Nova filial",
+            $"Crie uma filial dentro de {group} (ex.: Matriz, Loja 2, Centro). Conectar com ela aberta já salva a máquina nela.",
+            "Criar filial", watermark: "Nome da filial");
+        if (name == null) return;
+        var branch = BranchList.Ensure(_settings, group, name);
+        TrySaveSettings();
+        SetBranch(branch);
+    }
+
+    private void BranchMenu(FrameworkElement target, string group, string branch) => ShowMenu(target, branch, new[]
+    {
+        new MenuEntry("Renomear filial", () => RenameBranch(group, branch), IconKey: "IconEdit"),
+        new MenuEntry("Excluir filial", () => DeleteBranch(group, branch), IconKey: "IconDelete", Danger: true,
+                      Hint: "As máquinas continuam na aba"),
+    });
+
+    private void RenameBranch(string group, string branch)
+    {
+        var name = TextPrompt.Ask(this, "Renomear filial", $"Novo nome para a filial {branch} de {group}.", "Salvar", branch);
+        if (name == null || name == branch) return;
+        if (BranchList.Get(_settings, group).Any(b => b.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                                                     !b.Equals(branch, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowToast($"Já existe uma filial chamada \"{name}\".", error: true);
+            return;
+        }
+        BranchList.Rename(_settings, group, branch, name);
+        foreach (var h in _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase) &&
+                                              string.Equals(h.Branch, branch, StringComparison.OrdinalIgnoreCase)))
+            h.Branch = name;
+        _nav.RenameBranch(group, branch, name);
+        _activeBranch = name;
+        TrySaveSettings();
+        SaveHistory();
+        RefreshHistoryView();
+    }
+
+    private void DeleteBranch(string group, string branch)
+    {
+        var moved = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(h.Branch, branch, StringComparison.OrdinalIgnoreCase)).ToList();
+        int index = BranchList.Remove(_settings, group, branch);
+        foreach (var h in moved) h.Branch = null;
+        _nav.RenameBranch(group, branch, null);
+        _activeBranch = null;
+        TrySaveSettings();
+        SaveHistory();
+        RefreshHistoryView();
+        ShowToast($"Filial \"{branch}\" excluída. As máquinas continuam em {group}.", icon: "\uE74D",
+            actionText: "Desfazer", action: () =>
+            {
+                BranchList.Insert(_settings, group, index, branch);
+                foreach (var h in moved) h.Branch = branch;
+                _activeGroup = group;
+                _activeBranch = branch;
+                _overview = false;
+                TrySaveSettings();
+                SaveHistory();
+                RefreshHistoryView();
+            });
+    }
+
     // ───────────────────────── Todas as abas ─────────────────────────
 
     /// <summary>Lista os clientes (abas) com quantas máquinas têm, último acesso e apps usados.</summary>
@@ -564,9 +708,11 @@ public partial class MainWindow : Window
         {
             var items = _history.Where(h => string.Equals(h.Group, g, StringComparison.OrdinalIgnoreCase)).ToList();
             var last = items.Where(h => h.LastAccess != default).Select(h => (DateTime?)h.LastAccess).Max();
+            int branches = BranchList.Get(_settings, g).Count;
             var detail = items.Count == 0
                 ? "Nenhuma máquina ainda"
                 : $"{items.Count} {(items.Count == 1 ? "máquina" : "máquinas")}" +
+                  (branches > 0 ? $"  ·  {branches} {(branches == 1 ? "filial" : "filiais")}" : "") +
                   (last is { } d ? $"  ·  último acesso {IdFormat.Relative(d)}" : "");
 
             var avatar = GroupAvatar(g, 40);
@@ -833,6 +979,7 @@ public partial class MainWindow : Window
         TabsPopup.IsOpen = false;
         _overview = v.Overview;
         _activeGroup = v.Group;
+        _activeBranch = v.Group != null ? v.Branch : null;
         if (SearchBox.Text.Length > 0) SearchBox.Text = "";
         else RefreshHistoryView();
     }
@@ -848,6 +995,7 @@ public partial class MainWindow : Window
     {
         _overview = false;
         _activeGroup = group;
+        _activeBranch = null;
         if (SearchBox.Text.Length > 0) SearchBox.Text = "";
         else RefreshHistoryView();
     }
@@ -899,6 +1047,7 @@ public partial class MainWindow : Window
             TabsPopup.IsOpen = false;
             _overview = overview;
             _activeGroup = group;
+            _activeBranch = null;
             if (SearchBox.Text.Length > 0) SearchBox.Text = ""; // limpar a busca já atualiza a lista
             else RefreshHistoryView();
         };
@@ -982,6 +1131,7 @@ public partial class MainWindow : Window
             var group = EnsureGroup(name);
             if (!ApplyLook(group)) return;
             _activeGroup = group;
+            _activeBranch = null;
             _overview = false;
             TrySaveSettings();
         }
@@ -996,8 +1146,10 @@ public partial class MainWindow : Window
             foreach (var h in _history.Where(h => string.Equals(h.Group, old, StringComparison.OrdinalIgnoreCase)))
                 h.Group = name;
             _activeGroup = name;
+            _activeBranch = null;
             _nav.Rename(old, name);
             GroupLooks.Rename(_settings, old, name);
+            BranchList.RenameGroup(_settings, old, name);
             if (!ApplyLook(name)) return;
             TrySaveSettings();
             SaveHistory();
@@ -1021,9 +1173,12 @@ public partial class MainWindow : Window
 
         var look = GroupLooks.Get(_settings, group);
         GroupLooks.Set(_settings, group, null);
-        foreach (var h in moved) h.Group = null;
+        var branchList = BranchList.RemoveGroup(_settings, group);
+        var branchOf = moved.ToDictionary(h => h, h => h.Branch);
+        foreach (var h in moved) { h.Group = null; h.Branch = null; }
         if (index >= 0) _settings.Groups.RemoveAt(index);
         _activeGroup = null;
+        _activeBranch = null;
         _overview = _settings.Groups.Count > 0;
         TrySaveSettings();
         SaveHistory();
@@ -1035,8 +1190,10 @@ public partial class MainWindow : Window
             {
                 _settings.Groups.Insert(Math.Clamp(index, 0, _settings.Groups.Count), group);
                 GroupLooks.Set(_settings, group, look);
-                foreach (var h in moved) h.Group = group;
+                if (branchList != null) _settings.Branches[group] = branchList;
+                foreach (var h in moved) { h.Group = group; h.Branch = branchOf[h]; }
                 _activeGroup = group;
+                _activeBranch = null;
                 _overview = false;
                 TrySaveSettings();
                 SaveHistory();
@@ -1076,13 +1233,20 @@ public partial class MainWindow : Window
         }
 
         var mine = _history.Where(h => string.Equals(h.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
-        ShowMenu(ListMenuButton, "Exportar", new[]
+        var options = new List<MenuEntry>
         {
             new MenuEntry($"Só a aba {group}", () => ExportEntries(mine, new[] { group }, FileSafe(group)),
-                          IconKey: "IconUpload", Hint: $"{mine.Count} {(mine.Count == 1 ? "máquina" : "máquinas")}, com a logo da aba"),
-            new MenuEntry("Todas as abas", () => ExportEntries(_history.ToList(), null, $"elo-acessos-{DateTime.Now:yyyy-MM-dd}"),
-                          IconKey: "IconList", Hint: $"{_history.Count} máquinas"),
-        });
+                          IconKey: "IconUpload", Hint: $"{mine.Count} {(mine.Count == 1 ? "máquina" : "máquinas")}, com a logo e as filiais"),
+        };
+        if (_activeBranch is { } branch)
+        {
+            var only = mine.Where(h => string.Equals(h.Branch, branch, StringComparison.OrdinalIgnoreCase)).ToList();
+            options.Add(new MenuEntry($"Só a filial {branch}", () => ExportEntries(only, new[] { group }, FileSafe($"{group} - {branch}")),
+                                      IconKey: "IconUpload", Hint: $"{only.Count} {(only.Count == 1 ? "máquina" : "máquinas")}"));
+        }
+        options.Add(new MenuEntry("Todas as abas", () => ExportEntries(_history.ToList(), null, $"elo-acessos-{DateTime.Now:yyyy-MM-dd}"),
+                                  IconKey: "IconList", Hint: $"{_history.Count} máquinas"));
+        ShowMenu(ListMenuButton, "Exportar", options);
     }
 
     private static string FileSafe(string name) =>
@@ -1217,7 +1381,9 @@ public partial class MainWindow : Window
             EloPackage.ApplyTabs(_settings, package, EnsureGroup);
             TrySaveSettings();
         }
-        var (added, updated) = CsvList.Merge(_history, result.Rows, EnsureGroup, MostUsedApp());
+        var (added, updated) = CsvList.Merge(_history, result.Rows, EnsureGroup, MostUsedApp(),
+                                             (g, b) => BranchList.Ensure(_settings, g, b));
+        TrySaveSettings();
 
         int unlocked = 0;
         if (passwords != null)
@@ -1285,6 +1451,7 @@ public partial class MainWindow : Window
     {
         _editing = h;
         _editGroup = h.Group;
+        _editBranch = h.Branch;
         EditSubtitle.Text = $"{h.DisplayId}  ·  {h.AppName}";
         EditNameBox.Text = h.Name;
         foreach (var (app, box) in EditIdBoxes) box.Text = h.IdFor(app) is { } id ? IdFormat.Pretty(id) : "";
@@ -1313,11 +1480,29 @@ public partial class MainWindow : Window
             };
             chip.Click += (_, _) =>
             {
+                if (!string.Equals(_editGroup, g, StringComparison.OrdinalIgnoreCase)) _editBranch = null;
                 _editGroup = g;
                 EditNewGroupBox.Text = "";
                 BuildEditGroups();
             };
             EditGroupsPanel.Children.Add(chip);
+        }
+
+        // Filial: só para quem está numa aba.
+        EditBranchSection.Visibility = _editGroup != null ? Visibility.Visible : Visibility.Collapsed;
+        EditBranchesPanel.Children.Clear();
+        EditNewBranchBox.Text = "";
+        if (_editGroup == null) return;
+        foreach (var b in BranchList.Get(_settings, _editGroup).Cast<string?>().Prepend(null))
+        {
+            var chip = new Button
+            {
+                Style = (Style)FindResource("TabChip"),
+                Tag = string.Equals(b, _editBranch, StringComparison.OrdinalIgnoreCase) ? "active" : null,
+                Padding = new Thickness(11, 4, 11, 4), FontSize = 12, Content = b ?? "Sem filial",
+            };
+            chip.Click += (_, _) => { _editBranch = b; BuildEditGroups(); };
+            EditBranchesPanel.Children.Add(chip);
         }
     }
 
@@ -1395,10 +1580,21 @@ public partial class MainWindow : Window
         }
 
         var newGroup = EditNewGroupBox.Text.Trim();
-        if (newGroup.Length > 0) _editGroup = EnsureGroup(newGroup);
+        if (newGroup.Length > 0 && !string.Equals(newGroup, _editGroup, StringComparison.OrdinalIgnoreCase))
+        {
+            _editGroup = EnsureGroup(newGroup);
+            _editBranch = null;
+        }
+        var newBranch = EditNewBranchBox.Text.Trim();
+        if (_editGroup != null && newBranch.Length > 0)
+        {
+            _editBranch = BranchList.Ensure(_settings, _editGroup, newBranch);
+            TrySaveSettings();
+        }
 
         h.Name = EditNameBox.Text.Trim();
         h.Group = _editGroup;
+        h.Branch = _editGroup != null ? _editBranch : null;
         SaveHistory();
         EditPopup.IsOpen = false;
         RefreshHistoryView();
@@ -1408,7 +1604,7 @@ public partial class MainWindow : Window
             _autoName = h.Name;
             UpdateRecommendation();
         }
-        ShowToast(h.Group == null ? $"{h.DisplayName} atualizado." : $"{h.DisplayName} salvo na aba {h.Group}.",
+        ShowToast(h.Group == null ? $"{h.DisplayName} atualizado." : $"{h.DisplayName} salvo em {h.GroupLabel}.",
                   icon: "\uE73E");
     }
 

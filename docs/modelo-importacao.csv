@@ -1,6 +1,7 @@
-﻿aba;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp
-Padaria Central;Caixa 1;123456789;AnyDesk;;;;
-Padaria Central;Caixa 2;;;223344556;987654321;;
-Clínica Bem Estar;Recepção;1405228931;TeamViewer;;;;
-Clínica Bem Estar;Servidor;192.168.0.50;RDP;;;;
-;Cliente sem aba;555666777;;;;;
+﻿aba;filial;nome;id;aplicativo;anydesk;rustdesk;teamviewer;rdp
+Padaria Central;Centro;Caixa 1;123456789;AnyDesk;;;;
+Padaria Central;Centro;Caixa 2;;;223344556;987654321;;
+Padaria Central;Bairro Alto;Caixa 1;;;334455667;876543210;;
+Clínica Bem Estar;;Recepção;1405228931;TeamViewer;;;;
+Clínica Bem Estar;;Servidor;192.168.0.50;RDP;;;;
+;;Cliente sem aba;555666777;;;;;
