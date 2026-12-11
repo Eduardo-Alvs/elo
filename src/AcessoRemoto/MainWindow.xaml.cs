@@ -31,6 +31,9 @@ public partial class MainWindow : Window
     private Action? _toastAction;
     private string? _dismissedClip;
     private string? _autoName;
+    /// <summary>ID a que o nome e a senha do formulário pertencem; trocar o ID apaga os dois.</summary>
+    private string? _formId;
+    private bool _fillingForm;
 
     // Abas: null = "Últimos acessos" (todos)
     private string? _activeGroup;
@@ -283,6 +286,15 @@ public partial class MainWindow : Window
 
     private void IdBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        // Digitou outro ID: o nome e a senha eram do acesso anterior.
+        var id = IdFormat.Normalize(IdBox.Text);
+        if (!_fillingForm && _formId != null && !id.Equals(_formId, StringComparison.OrdinalIgnoreCase))
+        {
+            _formId = null;
+            NameBox.Text = "";
+            _autoName = null;
+            PasswordBox.Password = "";
+        }
         UpdateRecommendation();
         if (IdBox.Text.Length > 0) ClipChip.Visibility = Visibility.Collapsed;
     }
@@ -396,8 +408,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e) =>
+    private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
         PasswordPlaceholder.Visibility = PasswordBox.Password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        MarkFormId();
+    }
+
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e) => MarkFormId();
+
+    /// <summary>Nome ou senha preenchidos: passam a valer para o ID que está no campo.</summary>
+    private void MarkFormId()
+    {
+        if (_fillingForm || IdBox == null) return;
+        var id = IdFormat.Normalize(IdBox.Text);
+        bool filled = NameBox.Text.Trim().Length > 0 || PasswordBox.Password.Length > 0;
+        _formId = filled && id.Length > 0 ? id : null;
+    }
 
     private void Paste_Click(object sender, RoutedEventArgs e)
     {
@@ -439,6 +465,14 @@ public partial class MainWindow : Window
     }
 
     private void FillForm(string id, bool keepName, string? name = null)
+    {
+        _fillingForm = true;
+        try { FillFormCore(id, keepName, name); }
+        finally { _fillingForm = false; }
+        MarkFormId();
+    }
+
+    private void FillFormCore(string id, bool keepName, string? name)
     {
         if (!keepName)
         {
@@ -718,7 +752,7 @@ public partial class MainWindow : Window
             var avatar = GroupAvatar(g, 40);
 
             var text = new StackPanel { Margin = new Thickness(14, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = g, FontSize = 14.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = g, ToolTip = g, FontSize = 14.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
                 Text = detail, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1018,7 +1052,7 @@ public partial class MainWindow : Window
             };
         var text = new TextBlock
         {
-            Text = label, Margin = new Thickness(8, 0, 10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = label, ToolTip = label, Margin = new Thickness(8, 0, 10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
             FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center,
         };
         var right = new TextBlock

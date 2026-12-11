@@ -16,7 +16,7 @@
 
                     <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center" ClipToBounds="True">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" ToolTip.ShowDelay="400" FontSize="14" FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                             <Panel Classes="groupwrap">
                                 <Border CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -159,7 +159,7 @@
                     </Border>
                     <Grid Grid.Row="1" Margin="12,8,6,9" ColumnDefinitions="*,Auto">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" ToolTip.ShowDelay="400" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding When}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                        Foreground="{StaticResource TextFaintBrush}"/>
                         </StackPanel>
@@ -182,7 +182,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="6" Height="6" Fill="{StaticResource SuccessBrush}" Margin="0,1,6,0"
                                      VerticalAlignment="Center" IsVisible="{Binding Confirmed}"/>
-                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" ToolTip.ShowDelay="400" FontSize="12.5" FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis" MaxWidth="84"/>
                         </StackPanel>
                         <TextBlock Text="{Binding DisplayId}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="0,2,0,0"
@@ -239,11 +239,11 @@
 
                             <TextBlock Classes="label" Text="NOME DO CLIENTE (OPCIONAL)" Margin="2,18,0,8"/>
                             <TextBox x:Name="NameBox" Classes="input" Watermark="Ex.: Padaria Central - Caixa 1"
-                                     KeyDown="Field_KeyDown" LostFocus="NameBox_LostFocus"/>
+                                     KeyDown="Field_KeyDown" LostFocus="NameBox_LostFocus" TextChanged="NameOrPassword_TextChanged"/>
 
                             <TextBlock Classes="label" Text="SENHA DE ACESSO (OPCIONAL)" Margin="2,18,0,8"/>
                             <TextBox x:Name="PasswordBox" Classes="input" PasswordChar="•"
-                                     Watermark="Só se o cliente tiver acesso não supervisionado" KeyDown="Field_KeyDown"/>
+                                     Watermark="Só se o cliente tiver acesso não supervisionado" KeyDown="Field_KeyDown" TextChanged="NameOrPassword_TextChanged"/>
 
                             <Grid Margin="0,22,0,0" ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto">
                                 <Panel>
